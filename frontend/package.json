@@ -61,6 +61,7 @@
   "overrides": {
     "@aws-amplify/api-rest": {
       "axios": "^1.8.2"
-    }
+    },
+    "fast-xml-parser": "^4.5.7"
   }
 }
