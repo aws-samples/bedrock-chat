@@ -21,6 +21,8 @@ from app.bedrock import (
     compose_args_for_converse_api,
     generation_params_to_converse_configuration,
     get_model_id,
+    is_prompt_caching_supported,
+    is_unsigned_reasoning_content_supported,
 )
 from app.repositories.models.conversation import SimpleMessageModel, TextContentModel
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
@@ -233,6 +235,59 @@ class TestOpenAIGpt6Params(unittest.TestCase):
 
     def test_calculate_price_without_pricing_entry(self):
         self.assertEqual(calculate_price("gpt-6-sol", 1000, 1000, 0, 0), 0.0)
+
+
+class TestAmazonErgo(unittest.TestCase):
+    def test_get_model_id_amazon_ergo(self):
+        """Amazon Ergo 1.0 uses global. in supported global regions and us. in US regions."""
+        self.assertEqual(
+            get_model_id(
+                "amazon-ergo-1.0",
+                enable_global=True,
+                enable_cross_region=True,
+                bedrock_region="eu-west-1",
+            ),
+            "global.amazon.ergo-1.0",
+        )
+        self.assertEqual(
+            get_model_id(
+                "amazon-ergo-1.0",
+                enable_global=False,
+                enable_cross_region=True,
+                bedrock_region="us-west-2",
+            ),
+            "us.amazon.ergo-1.0",
+        )
+        self.assertEqual(
+            get_model_id(
+                "amazon-ergo-1.0",
+                enable_global=True,
+                enable_cross_region=True,
+                bedrock_region="ap-northeast-1",
+            ),
+            "global.amazon.ergo-1.0",
+        )
+
+    def test_converse_params_omit_claude_thinking_and_top_k(self):
+        for enable_reasoning in [False, True]:
+            with self.subTest(enable_reasoning=enable_reasoning):
+                config = generation_params_to_converse_configuration(
+                    "amazon-ergo-1.0", enable_reasoning=enable_reasoning
+                )
+                self.assertEqual(config["inferenceConfig"]["maxTokens"], 8192)
+                self.assertNotIn("additionalModelRequestFields", config)
+
+    def test_capabilities_and_pricing(self):
+        self.assertTrue(is_prompt_caching_supported("amazon-ergo-1.0", "system"))
+        self.assertTrue(is_prompt_caching_supported("amazon-ergo-1.0", "message"))
+        self.assertFalse(is_prompt_caching_supported("amazon-ergo-1.0", "tool"))
+        self.assertFalse(is_unsigned_reasoning_content_supported("amazon-ergo-1.0"))
+        self.assertAlmostEqual(
+            calculate_price(
+                "amazon-ergo-1.0", 1_000_000, 1_000_000, 1_000_000, 1_000_000
+            ),
+            1.0 + 3.0 + 0.03 + 1.25,
+        )
 
 
 class TestCallConverseApi(unittest.TestCase):

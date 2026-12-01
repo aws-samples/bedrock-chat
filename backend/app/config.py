@@ -57,6 +57,15 @@ DEFAULT_LLAMA_GENERATION_CONFIG: GenerationParams = {
     "stop_sequences": [],
 }
 
+# Ref: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html
+DEFAULT_ERGO_GENERATION_CONFIG: GenerationParams = {
+    # Reasoning tokens count toward max_tokens; AWS recommends at least 8192
+    "max_tokens": 8192,
+    "top_p": 0.999,
+    "temperature": 1.0,
+    "stop_sequences": [],
+}
+
 
 # Used for price estimation.
 # NOTE: The following is based on 2024-03-07
@@ -163,6 +172,12 @@ BEDROCK_PRICING = {
             "cache_write_input": 0.000035,
             "cache_read_input": 0.00000875,
         },
+        "amazon-ergo-1.0": {
+            "input": 0.001,
+            "output": 0.003,
+            "cache_write_input": 0.00125,
+            "cache_read_input": 0.00003,
+        },
         "deepseek-r1": {"input": 0.00135, "output": 0.0054},
         # Meta Llama 3 models (US region)
         "llama3-3-70b-instruct": {"input": 0.00072, "output": 0.00072},
@@ -254,6 +269,12 @@ BEDROCK_PRICING = {
             "output": 0.00014,
             "cache_write_input": 0.000035,
             "cache_read_input": 0.00000875,
+        },
+        "amazon-ergo-1.0": {
+            "input": 0.001,
+            "output": 0.003,
+            "cache_write_input": 0.00125,
+            "cache_read_input": 0.00003,
         },
         "deepseek-r1": {"input": 0.00135, "output": 0.0054},
         # Meta Llama 3 models (US region)
@@ -375,6 +396,12 @@ BEDROCK_PRICING = {
             "output": 0.00014,
             "cache_write_input": 0.000035,
             "cache_read_input": 0.00000875,
+        },
+        "amazon-ergo-1.0": {
+            "input": 0.001,
+            "output": 0.003,
+            "cache_write_input": 0.00125,
+            "cache_read_input": 0.00003,
         },
         "deepseek-r1": {"input": 0.00135, "output": 0.0054},
         # Meta Llama 3 models (US region)

@@ -15,6 +15,7 @@ from typing import (
 from app.config import (
     BEDROCK_PRICING,
     DEFAULT_DEEP_SEEK_GENERATION_CONFIG,
+    DEFAULT_ERGO_GENERATION_CONFIG,
     DEFAULT_GENERATION_CONFIG,
     DEFAULT_LLAMA_GENERATION_CONFIG,
     DEFAULT_MISTRAL_GENERATION_CONFIG,
@@ -80,6 +81,8 @@ BASE_MODEL_IDS = {
     "amazon-nova-pro": "amazon.nova-pro-v1:0",
     "amazon-nova-lite": "amazon.nova-lite-v1:0",
     "amazon-nova-micro": "amazon.nova-micro-v1:0",
+    # Amazon Ergo models (inference profile only)
+    "amazon-ergo-1.0": "amazon.ergo-1.0",
     "deepseek-r1": "deepseek.r1-v1:0",
     "llama3-3-70b-instruct": "meta.llama3-3-70b-instruct-v1:0",
     "llama3-2-1b-instruct": "meta.llama3-2-1b-instruct-v1:0",
@@ -360,6 +363,41 @@ GLOBAL_INFERENCE_PROFILES = {
             "ap-northeast-1",
         ]
     },
+    "amazon-ergo-1.0": {
+        "supported_regions": [
+            "us-west-2",
+            "us-west-1",
+            "us-east-2",
+            "us-east-1",
+            "sa-east-1",
+            "mx-central-1",
+            "il-central-1",
+            "eu-west-3",
+            "eu-west-2",
+            "eu-west-1",
+            "eu-south-2",
+            "eu-south-1",
+            "eu-north-1",
+            "eu-central-2",
+            "eu-central-1",
+            "ca-west-1",
+            "ca-central-1",
+            "ap-southeast-7",
+            "ap-southeast-6",
+            "ap-southeast-5",
+            "ap-southeast-4",
+            "ap-southeast-3",
+            "ap-southeast-2",
+            "ap-southeast-1",
+            "ap-south-2",
+            "ap-south-1",
+            "ap-northeast-3",
+            "ap-northeast-2",
+            "ap-northeast-1",
+            "ap-east-2",
+            "af-south-1",
+        ]
+    },
 }
 
 # Regional inference profiles
@@ -607,6 +645,14 @@ REGIONAL_INFERENCE_PROFILES = {
     "deepseek-r1": {
         "supported_regions": {"us-east-1": "us", "us-east-2": "us", "us-west-2": "us"}
     },
+    "amazon-ergo-1.0": {
+        "supported_regions": {
+            "us-east-1": "us",
+            "us-east-2": "us",
+            "us-west-1": "us",
+            "us-west-2": "us",
+        }
+    },
     "llama3-3-70b-instruct": {
         "supported_regions": {"us-east-1": "us", "us-east-2": "us", "us-west-2": "us"}
     },
@@ -681,6 +727,11 @@ def _is_conversation_role(role: str) -> TypeGuard[ConversationRoleType]:
 def is_nova_model(model: type_model_name) -> bool:
     """Check if the model is an Amazon Nova model"""
     return "amazon-nova" in model
+
+
+def is_ergo_model(model: type_model_name) -> bool:
+    """Check if the model is an Amazon Ergo model"""
+    return model.startswith("amazon-ergo")
 
 
 def is_deepseek_model(model: type_model_name) -> bool:
@@ -830,6 +881,7 @@ def is_prompt_caching_supported(
             "amazon-nova-pro",
             "amazon-nova-lite",
             "amazon-nova-micro",
+            "amazon-ergo-1.0",
         ]
 
 
@@ -844,7 +896,9 @@ def is_multiple_system_prompt_content_supported(model: type_model_name):
 
 
 def is_unsigned_reasoning_content_supported(model: type_model_name):
-    return not (is_deepseek_model(model) or is_gpt_oss_model(model))
+    return not (
+        is_deepseek_model(model) or is_gpt_oss_model(model) or is_ergo_model(model)
+    )
 
 
 class InferenceConfiguration(TypedDict):
@@ -1041,6 +1095,47 @@ def _prepare_llama_model_params(
     }
 
 
+def _prepare_ergo_model_params(
+    model: type_model_name, generation_params: Optional[GenerationParamsModel] = None
+) -> ConverseConfiguration:
+    """Prepare inference configuration for Amazon Ergo models.
+    Ergo always reasons, so Claude-specific thinking and top_k fields are omitted.
+    """
+    inference_config: InferenceConfiguration = {
+        "maxTokens": (
+            generation_params.max_tokens
+            if generation_params
+            else DEFAULT_ERGO_GENERATION_CONFIG["max_tokens"]
+        ),
+        "temperature": (
+            generation_params.temperature
+            if generation_params
+            else DEFAULT_ERGO_GENERATION_CONFIG["temperature"]
+        ),
+        "topP": (
+            generation_params.top_p
+            if generation_params
+            else DEFAULT_ERGO_GENERATION_CONFIG["top_p"]
+        ),
+    }
+
+    stop_sequences = (
+        generation_params.stop_sequences
+        if (
+            generation_params
+            and generation_params.stop_sequences
+            and any(generation_params.stop_sequences)
+        )
+        else DEFAULT_ERGO_GENERATION_CONFIG.get("stop_sequences", [])
+    )
+    if stop_sequences:
+        inference_config["stopSequences"] = stop_sequences
+
+    return {
+        "inferenceConfig": inference_config,
+    }
+
+
 def _prepare_nova_model_params(
     model: type_model_name, generation_params: Optional[GenerationParamsModel] = None
 ) -> ConverseConfiguration:
@@ -1195,6 +1290,10 @@ def generation_params_to_converse_configuration(
     if is_nova_model(model):
         # Special handling for Nova models
         converse_configuration = _prepare_nova_model_params(model, generation_params)
+
+    elif is_ergo_model(model):
+        # Special handling for Amazon Ergo models
+        converse_configuration = _prepare_ergo_model_params(model, generation_params)
 
     elif is_deepseek_model(model):
         # Special handling for DeepSeek models
