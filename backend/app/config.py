@@ -428,3 +428,16 @@ BEDROCK_PRICING = {
         "llama3-2-3b-instruct": {"input": 0.00019, "output": 0.00019},
     },
 }
+
+# Rates when a request runs through a regional cross-region inference profile
+# (e.g. us.amazon.ergo-1.0) instead of the global one. BEDROCK_PRICING holds the
+# global rates for these models.
+# Ref: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html
+REGIONAL_CRIS_PRICING = {
+    "amazon-ergo-1.0": {
+        "input": 0.0011,
+        "output": 0.0033,
+        "cache_write_input": 0.001375,
+        "cache_read_input": 0.000033,
+    },
+}

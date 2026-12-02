@@ -289,6 +289,23 @@ class TestAmazonErgo(unittest.TestCase):
             1.0 + 3.0 + 0.03 + 1.25,
         )
 
+    def test_ergo_pricing_follows_resolved_profile(self):
+        tokens = ("amazon-ergo-1.0", 1_000_000, 1_000_000, 1_000_000, 1_000_000)
+        with patch("app.bedrock.ENABLE_BEDROCK_GLOBAL_INFERENCE", False), patch(
+            "app.bedrock.ENABLE_BEDROCK_CROSS_REGION_INFERENCE", True
+        ):
+            self.assertAlmostEqual(
+                calculate_price(*tokens, region="us-east-1"),
+                1.1 + 3.3 + 0.033 + 1.375,
+            )
+        with patch("app.bedrock.ENABLE_BEDROCK_GLOBAL_INFERENCE", True), patch(
+            "app.bedrock.ENABLE_BEDROCK_CROSS_REGION_INFERENCE", True
+        ):
+            self.assertAlmostEqual(
+                calculate_price(*tokens, region="us-east-1"),
+                1.0 + 3.0 + 0.03 + 1.25,
+            )
+
 
 class TestCallConverseApi(unittest.TestCase):
     def test_call_converse_api_with_global_inference(self):

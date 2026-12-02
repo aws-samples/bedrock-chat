@@ -19,6 +19,7 @@ from app.config import (
     DEFAULT_GENERATION_CONFIG,
     DEFAULT_LLAMA_GENERATION_CONFIG,
     DEFAULT_MISTRAL_GENERATION_CONFIG,
+    REGIONAL_CRIS_PRICING,
 )
 from app.repositories.models.custom_bot import GenerationParamsModel
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
@@ -1630,6 +1631,15 @@ def calculate_price(
         logger.warning(f"No pricing defined for model '{model}'. Recording price 0.")
         return 0.0
 
+    regional_price = REGIONAL_CRIS_PRICING.get(model)
+    if regional_price and _uses_regional_profile(model, region):
+        return (
+            regional_price["input"] * input_tokens / 1000.0
+            + regional_price["output"] * output_tokens / 1000.0
+            + regional_price["cache_read_input"] * cache_read_input_tokens / 1000.0
+            + regional_price["cache_write_input"] * cache_write_input_tokens / 1000.0
+        )
+
     input_price = (
         BEDROCK_PRICING.get(region, {})
         .get(model, {})
@@ -1691,6 +1701,17 @@ def get_regional_inference_profile_id(
 
     area = profile_info["supported_regions"][source_region]
     return f"{area}.{base_model_id}"
+
+
+def _uses_regional_profile(model: type_model_name, source_region: str) -> bool:
+    """True when get_model_id resolves the model to a regional cross-region profile."""
+    if ENABLE_BEDROCK_GLOBAL_INFERENCE and get_global_inference_profile_id(
+        model, source_region
+    ):
+        return False
+    return ENABLE_BEDROCK_CROSS_REGION_INFERENCE and bool(
+        get_regional_inference_profile_id(model, source_region)
+    )
 
 
 def get_model_id(
