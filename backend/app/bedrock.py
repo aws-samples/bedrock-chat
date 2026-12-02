@@ -10,6 +10,8 @@ from typing import (
     Optional,
     TypedDict,
     TypeGuard,
+    TypeVar,
+    cast,
 )
 
 from app.config import (
@@ -1203,6 +1205,50 @@ def _to_guardrails_grounding_source(
     )
 
 
+_TMessage = TypeVar("_TMessage")
+
+
+def drop_turns_emptied_by_reasoning_filter(
+    messages: list[_TMessage],
+) -> list[_TMessage]:
+    """Drop assistant turns that reasoning filtering emptied, together with the
+    user turn right before each one, so that user/assistant roles still alternate
+    and Converse accepts the request.
+
+    Models without unsigned reasoning support (Ergo, DeepSeek R1, GPT-OSS) drop
+    reasoning blocks without a signature, which can leave an assistant turn with
+    no content at all. The final user turn is never dropped, and the input list
+    is returned unchanged when no assistant turn is empty.
+
+    Both Bedrock ``MessageTypeDef`` and Strands ``Message`` are dicts with
+    ``role`` and ``content`` keys, so this works for either message list.
+    """
+    entries = cast(list[dict[str, Any]], messages)
+
+    empty_assistant_indices = [
+        i
+        for i, message in enumerate(entries)
+        if message["role"] == "assistant" and not message["content"]
+    ]
+    if not empty_assistant_indices:
+        return messages
+
+    # The final user turn is the current prompt: never drop it.
+    final_user_index = max(
+        (i for i, message in enumerate(entries) if message["role"] == "user"),
+        default=None,
+    )
+
+    dropped = set(empty_assistant_indices)
+    for i in empty_assistant_indices:
+        # Drop the preceding user turn too, otherwise two user turns would be
+        # adjacent once the empty assistant turn is gone.
+        if i > 0 and entries[i - 1]["role"] == "user" and i - 1 != final_user_index:
+            dropped.add(i - 1)
+
+    return [message for i, message in enumerate(messages) if i not in dropped]
+
+
 def simple_message_models_to_bedrock_messages(
     simple_messages: list[SimpleMessageModel],
     model: type_model_name,
@@ -1261,6 +1307,10 @@ def simple_message_models_to_bedrock_messages(
         for message in simple_messages
         if _is_conversation_role(message.role)
     ]
+
+    # Reasoning filtering can leave an assistant turn with no content, which
+    # Converse rejects. Drop the emptied turns before adding cache points.
+    messages = drop_turns_emptied_by_reasoning_filter(messages)
 
     if prompt_caching_enabled and is_prompt_caching_supported(model, target="message"):
         for order, message in enumerate(
