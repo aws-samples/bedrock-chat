@@ -268,6 +268,28 @@ class TestAmazonErgo(unittest.TestCase):
             "global.amazon.ergo-1.0",
         )
 
+    def test_get_model_id_amazon_ergo_requires_inference_profile(self):
+        """Amazon Ergo 1.0 rejects standalone invocation when no enabled profile covers the region."""
+        with self.assertRaises(ValueError) as ctx:
+            get_model_id(
+                "amazon-ergo-1.0",
+                enable_global=False,
+                enable_cross_region=True,
+                bedrock_region="eu-west-1",
+            )
+        self.assertIn("amazon-ergo-1.0", str(ctx.exception))
+        self.assertIn("eu-west-1", str(ctx.exception))
+
+        with self.assertRaises(ValueError) as ctx:
+            get_model_id(
+                "amazon-ergo-1.0",
+                enable_global=False,
+                enable_cross_region=False,
+                bedrock_region="us-east-1",
+            )
+        self.assertIn("amazon-ergo-1.0", str(ctx.exception))
+        self.assertIn("us-east-1", str(ctx.exception))
+
     def test_converse_params_omit_claude_thinking_and_top_k(self):
         for enable_reasoning in [False, True]:
             with self.subTest(enable_reasoning=enable_reasoning):

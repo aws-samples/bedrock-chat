@@ -1746,6 +1746,12 @@ def get_model_id(
                 f"Region '{bedrock_region}' does not support cross-region inference for model '{model}'."
             )
 
+    if is_ergo_model(model):
+        raise ValueError(
+            f"Model '{model}' cannot be invoked directly in region '{bedrock_region}': "
+            "it requires an enabled global or regional cross-region inference profile supported in that region."
+        )
+
     # 3. Use standalone model (no global or cross-region inference)
     logger.info(f"Using local model ID: {base_model_id} for model '{model}'")
     return base_model_id
