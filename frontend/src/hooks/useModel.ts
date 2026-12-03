@@ -217,6 +217,15 @@ const useModel = (botId?: string | null, activeModels?: ActiveModels) => {
         supportMediaType: [],
         supportReasoning: false,
       },
+      // Amazon Ergo models
+      {
+        modelId: 'amazon-ergo-1.0',
+        label: t('model.amazon-ergo-1.0.label'),
+        description: t('model.amazon-ergo-1.0.description'),
+        supportMediaType: [],
+        supportReasoning: true,
+        forceReasoningEnabled: true, // Amazon Ergo always returns reasoning contents.
+      },
       // DeepSeek models
       {
         modelId: 'deepseek-r1',

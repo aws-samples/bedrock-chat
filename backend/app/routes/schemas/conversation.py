@@ -31,6 +31,8 @@ type_model_name = Literal[
     "amazon-nova-pro",
     "amazon-nova-lite",
     "amazon-nova-micro",
+    # Amazon Ergo models
+    "amazon-ergo-1.0",
     # DeepSeek models
     "deepseek-r1",
     # Meta Llama 3 models
