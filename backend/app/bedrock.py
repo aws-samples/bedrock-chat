@@ -1208,6 +1208,15 @@ def _to_guardrails_grounding_source(
 _TMessage = TypeVar("_TMessage")
 
 
+def _has_tool_result_block(message: dict[str, Any]) -> bool:
+    """Whether the message carries toolResult content blocks.
+
+    Both Bedrock ``MessageTypeDef`` and Strands ``Message`` mark tool results
+    with a ``toolResult`` key, so this works for either message format.
+    """
+    return any("toolResult" in block for block in message["content"])
+
+
 def drop_turns_emptied_by_reasoning_filter(
     messages: list[_TMessage],
 ) -> list[_TMessage]:
@@ -1220,17 +1229,21 @@ def drop_turns_emptied_by_reasoning_filter(
     no content at all. The final user turn is never dropped, and the input list
     is returned unchanged when no assistant turn is empty.
 
+    A user turn holding toolResult blocks is never dropped either: dropping it
+    would orphan the toolUse block of the assistant turn before it, which
+    Converse also rejects. Only the empty assistant turn is dropped in that
+    case, and the user turn after it is merged into the toolResult turn
+    (toolResult blocks first, then the following content) to keep the roles
+    alternating.
+
     Both Bedrock ``MessageTypeDef`` and Strands ``Message`` are dicts with
     ``role`` and ``content`` keys, so this works for either message list.
     """
     entries = cast(list[dict[str, Any]], messages)
 
-    empty_assistant_indices = [
-        i
-        for i, message in enumerate(entries)
-        if message["role"] == "assistant" and not message["content"]
-    ]
-    if not empty_assistant_indices:
+    if not any(
+        message["role"] == "assistant" and not message["content"] for message in entries
+    ):
         return messages
 
     # The final user turn is the current prompt: never drop it.
@@ -1239,14 +1252,54 @@ def drop_turns_emptied_by_reasoning_filter(
         default=None,
     )
 
-    dropped = set(empty_assistant_indices)
-    for i in empty_assistant_indices:
-        # Drop the preceding user turn too, otherwise two user turns would be
-        # adjacent once the empty assistant turn is gone.
-        if i > 0 and entries[i - 1]["role"] == "user" and i - 1 != final_user_index:
-            dropped.add(i - 1)
+    result: list[dict[str, Any]] = []
+    # Original index of the message kept at each position of ``result``.
+    kept_indices: list[int] = []
+    # Set when the user turn kept before a dropped empty assistant turn has to
+    # absorb the user turn following it.
+    merge_next_user_turn = False
 
-    return [message for i, message in enumerate(messages) if i not in dropped]
+    for i, message in enumerate(entries):
+        if message["role"] == "assistant" and not message["content"]:
+            previous = result[-1] if result else None
+            if (
+                previous is not None
+                and previous["role"] == "user"
+                and kept_indices[-1] != final_user_index
+            ):
+                if _has_tool_result_block(previous):
+                    # Dropping the toolResult turn would orphan the toolUse
+                    # block of the assistant turn before it. Keep it, and merge
+                    # the next user turn into it once the empty assistant turn
+                    # is gone.
+                    merge_next_user_turn = True
+                else:
+                    # Drop the preceding user turn too, otherwise two user
+                    # turns would be adjacent once the empty assistant turn is
+                    # gone.
+                    result.pop()
+                    kept_indices.pop()
+            continue
+
+        if (
+            merge_next_user_turn
+            and message["role"] == "user"
+            and result
+            and result[-1]["role"] == "user"
+        ):
+            merged = result[-1]
+            result[-1] = {
+                **merged,
+                "content": [*(merged["content"]), *(message["content"])],
+            }
+            merge_next_user_turn = False
+            continue
+
+        merge_next_user_turn = False
+        result.append(message)
+        kept_indices.append(i)
+
+    return cast(list[_TMessage], result)
 
 
 def simple_message_models_to_bedrock_messages(
