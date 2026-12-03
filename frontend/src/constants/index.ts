@@ -1,3 +1,4 @@
+import type { Options as RemarkMathOptions } from 'remark-math';
 import { GenerationParams } from '../@types/bot';
 
 export const EDGE_GENERATION_PARAMS = {
@@ -68,6 +69,12 @@ export const PostStreamingStatus = {
   ERROR: 'ERROR',
   END: 'END',
 } as const;
+
+// Only $$...$$ is treated as math. A single $ stays plain text so that prices
+// ("$5 and $10") and code ($var in PHP, shell, etc.) are not rendered as KaTeX.
+export const REMARK_MATH_OPTIONS: RemarkMathOptions = {
+  singleDollarTextMath: false,
+};
 
 export const GUARDRAILS_FILTERS_THRESHOLD = {
   MAX: 3,
