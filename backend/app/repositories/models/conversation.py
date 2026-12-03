@@ -190,8 +190,8 @@ class AttachmentContentModel(BaseModel):
         except:
             path = Path(self.file_name)
 
-        # e.g. "document.txt" -> "txt"
-        format = path.suffix[1:]
+        # e.g. "document.TXT" -> "txt"
+        format = path.suffix[1:].lower()
 
         # e.g. "document.txt" -> "document"
         name = _convert_to_valid_file_name(path.stem)
@@ -201,25 +201,49 @@ class AttachmentContentModel(BaseModel):
             name,
         )
 
+    def to_text(self) -> str | None:
+        """Return the attachment as a text block body, wrapped with its file name.
+
+        Used for files whose extension is not a Converse document format
+        (e.g. `.tex`, `.py`, `.json`). Converse rejects a document block without
+        `format`, so these files are sent as plain text instead.
+
+        Returns:
+            str | None: The wrapped text, or None if the file is not valid UTF-8.
+        """
+        try:
+            text = self.body.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return None
+
+        try:
+            file_name = unquote(self.file_name)
+        except Exception:
+            file_name = self.file_name
+
+        return f'<attached_file name="{file_name}">\n{text}\n</attached_file>'
+
     def to_contents_for_converse(self) -> list[ContentBlockTypeDef]:
         format, name = self.format_and_name
-
-        return [
-            {
-                "document": (
-                    {
+        if format is not None:
+            return [
+                {
+                    "document": {
                         "format": format,
                         "name": name,
                         "source": {"bytes": self.body},
-                    }
-                    if format is not None
-                    else {
-                        "name": name,
-                        "source": {"bytes": self.body},
-                    }
-                ),
-            }
-        ]
+                    },
+                }
+            ]
+
+        text = self.to_text()
+        if text is not None:
+            return [{"text": text}]
+
+        logger.warning(
+            f"Skipping attachment '{self.file_name}': unsupported format and not UTF-8 text"
+        )
+        return []
 
 
 class FeedbackModel(BaseModel):
