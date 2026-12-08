@@ -626,18 +626,18 @@ bedrockChatParams.set("default", {
   defaultModel: "claude-v3.7-sonnet",
   
   // Model used for generating conversation titles (cost optimization)
-  titleModel: "claude-v3-haiku",
+  titleModel: "claude-v4.5-haiku",
 });
 ```
 
 - **defaultModel** (optional): The model pre-selected in the chat UI when users start a new conversation. If not set, defaults to `claude-v3.7-sonnet`.
-- **titleModel** (optional): The model used to automatically generate conversation titles. If not set, falls back to `defaultModel`, then to `claude-v3-haiku`.
+- **titleModel** (optional): The model used to automatically generate conversation titles. If not set, falls back to `defaultModel`, then to `claude-v4.5-haiku`.
 
 **When to configure these settings:**
 
-- Your AWS account doesn't have access to the default models (`claude-v3.7-sonnet` or `claude-v3-haiku`)
+- Your AWS account doesn't have access to the default models (`claude-v3.7-sonnet` or `claude-v4.5-haiku`)
 - You want to use a different model as the default for your users
-- You want to optimize costs by using a cheaper model (like `claude-v3-haiku` or `amazon-nova-lite`) for title generation
+- You want to optimize costs by using a cheaper model (like `claude-v4.5-haiku` or `amazon-nova-lite`) for title generation
 - You want to use the same model for both chat and title generation for consistency
 
 > [!Note]

@@ -127,6 +127,7 @@ def _summarize_content_standalone(
 ) -> str:
     """Standalone content summarization."""
     try:
+        from app.bedrock import get_model_id
         from app.utils import get_bedrock_runtime_client
 
         # Truncate content if too long
@@ -145,7 +146,7 @@ Content: {content}
 Summary:"""
 
         response = client.invoke_model(
-            modelId="anthropic.claude-3-haiku-20240307-v1:0",
+            modelId=get_model_id("claude-v4.5-haiku"),
             contentType="application/json",
             accept="application/json",
             body=json.dumps(
