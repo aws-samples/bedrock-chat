@@ -135,6 +135,11 @@ const translation: typeof en = {
         description:
           '最も低いレイテンシーと低コストで提供される軽量なテキストモデル',
       },
+      'amazon-ergo-1.0': {
+        label: 'Amazon Ergo 1.0',
+        description:
+          'ソフトウェア開発やエージェントワークフロー向けの高速でコスト効率の高いオープンウェイト推論モデル。1Mトークンのコンテキストウィンドウに対応（テキストのみ）',
+      },
       'deepseek-r1': {
         label: 'DeepSeek R1',
         description:
