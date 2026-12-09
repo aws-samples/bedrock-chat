@@ -19,6 +19,7 @@ import remarkMath from 'remark-math';
 import 'katex/dist/katex.min.css';
 import { onlyText } from 'react-children-utilities';
 import RelatedDocumentViewer from './RelatedDocumentViewer';
+import { REMARK_MATH_OPTIONS } from '../constants';
 
 type Props = BaseProps & {
   children: string;
@@ -137,7 +138,7 @@ const ChatMessageMarkdown: React.FC<Props> = ({
   const remarkPlugins = useMemo((): RemarkPlugins => [
     remarkGfm,
     remarkBreaks,
-    remarkMath,
+    [remarkMath, REMARK_MATH_OPTIONS],
   ], []);
 
   type RehypePlugins = Exclude<MarkdownOptions['rehypePlugins'], null | undefined>
