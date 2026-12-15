@@ -75,7 +75,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^5.0.2",
     "typescript-eslint": "^8.71.2",
-    "vite": "^8.3.4",
+    "vite": "^8.3.7",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.0.5"
   },
