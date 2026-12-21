@@ -263,6 +263,38 @@ class TestCalculatePrice(unittest.TestCase):
             "claude-v5.5-opus", "ap-northeast-1", (1000, 1000, 1000, 1000), 0.0292
         )
 
+    def test_claude_inference_profile_rates(self):
+        # AWS AmazonBedrockFoundationModels, us-east-1, USD per 1M tokens.
+        # Standard input, output, cache reads and default five-minute writes.
+        for enable_global, rates in [
+            (True, (3.00, 15.00, 0.30, 3.75)),
+            (False, (3.30, 16.50, 0.33, 4.125)),
+        ]:
+            model_id = get_model_id(
+                "claude-v4.6-sonnet",
+                enable_global=enable_global,
+                enable_cross_region=True,
+                bedrock_region="us-east-1",
+            )
+            with patch("app.bedrock.get_model_id", return_value=model_id):
+                for index, rate in enumerate(rates):
+                    with self.subTest(model_id=model_id, token_kind=index):
+                        tokens = [0] * 4
+                        tokens[index] = 1_000_000
+                        self.assertPrice(
+                            "claude-v4.6-sonnet", "us-east-1", tokens, rate
+                        )
+
+    def test_unlisted_profile_uses_bedrock_base_rate(self):
+        # Nova Pro's EU alias has no dedicated catalog row.
+        with patch("app.bedrock.get_model_id", return_value="eu.amazon.nova-pro-v1:0"):
+            self.assertPrice("amazon-nova-pro", "eu-west-1", (1000, 1000, 0, 0), 0.004)
+
+    def test_legacy_opus_price(self):
+        self.assertPrice(
+            "claude-v4-opus", "us-east-1", (1000, 1000, 1000, 1000), 0.11025
+        )
+
     def test_cache_write_defaults_to_input_price(self):
         self.assertPrice("amazon-nova-pro", "us-east-1", (0, 0, 1000, 1000), 0.001)
 
