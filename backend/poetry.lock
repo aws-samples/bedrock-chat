@@ -1567,6 +1567,24 @@ files = [
 six = "*"
 
 [[package]]
+name = "llm-prices"
+version = "1.13.2"
+description = "Track LLM cost per customer from a local CSV. Price OpenAI, Anthropic and Gemini requests with cache reads, batch rates and exact decimal estimates. No API key."
+optional = false
+python-versions = ">=3.9"
+groups = ["main"]
+files = [
+    {file = "llm_prices-1.13.2-py3-none-any.whl", hash = "sha256:8af0e1c8dc8704ed70c9e2de5cdadcd92bdb97c5f3edfdecea4f93a4e8326241"},
+    {file = "llm_prices-1.13.2.tar.gz", hash = "sha256:f2995d8376e8143bc742cbabe7c55a0a621623cdf07c207a726da13d5439019e"},
+]
+
+[package.extras]
+langchain = ["langchain-core (>=0.3)"]
+litellm = ["litellm (>=1.50)"]
+llamaindex = ["llama-index-core (>=0.12)"]
+tokencost = ["tiktoken (>=0.7)"]
+
+[[package]]
 name = "lxml"
 version = "6.1.0"
 description = "Powerful and Pythonic XML processing library combining libxml2/libxslt with the ElementTree API."
@@ -3692,4 +3710,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.13.0"
-content-hash = "ca1ec63ef795cb4165403a4042d3bc7478d724aefb1b2b995f4380cf31463d98"
+content-hash = "61633c0dad243ecc5671414783614ab36321cc5011ca67113d0de2ea3a18358e"
