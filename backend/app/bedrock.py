@@ -1519,12 +1519,26 @@ def call_converse_api(
         raise
 
 
-def _list_price(model: type_model_name) -> dict[str, float] | None:
-    """us-east-1 on-demand price per 1,000 tokens from llm-prices, or None."""
+# Index only Bedrock IDs. Generic lookup can fall back to the model maker's
+# direct API price, which may differ from the Bedrock inference profile.
+_BEDROCK_RATES = {
+    model_id: row
+    for row in llm_prices.Provider.BEDROCK.rows()
+    if row.status == "listed"
+    for model_id in (row.model, *row.aliases)
+}
+
+
+def _list_price(model: type_model_name, region: str) -> dict[str, float] | None:
+    """On-demand estimate per 1,000 tokens for the configured inference profile."""
     base_model_id = BASE_MODEL_IDS.get(model)
-    row = (
-        llm_prices.lookup_provider("bedrock", base_model_id) if base_model_id else None
-    )
+    if not base_model_id:
+        return None
+
+    # Use the same routing decision as Converse and Strands. For profiles
+    # without a separate rate, keep the existing base-model estimate.
+    model_id = get_model_id(model, bedrock_region=region)
+    row = _BEDROCK_RATES.get(model_id) or _BEDROCK_RATES.get(base_model_id)
     if row is None or row.input is None or row.output is None:
         return None
 
@@ -1546,7 +1560,7 @@ def calculate_price(
     cache_write_input_tokens: int,
     region: str = BEDROCK_REGION,
 ) -> float:
-    default_price = BEDROCK_PRICING["default"].get(model) or _list_price(model)
+    default_price = BEDROCK_PRICING["default"].get(model) or _list_price(model, region)
     if default_price is None:
         # e.g. models added before AWS publishes their on-demand price
         logger.warning(f"No pricing defined for model '{model}'. Recording price 0.")

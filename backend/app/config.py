@@ -60,15 +60,26 @@ DEFAULT_LLAMA_GENERATION_CONFIG: GenerationParams = {
 
 # Used for price estimation, in USD per 1,000 tokens.
 # Models without an entry here are priced from the llm-prices package
-# (https://github.com/Mattbusel/llm-prices), which carries the us-east-1 on-demand
-# prices from the AWS Price List API and the Anthropic list prices that Bedrock
-# charges for Claude. See `calculate_price` in app/bedrock.py.
-# "default" holds models llm-prices has no row for; a region entry overrides
-# "default" and llm-prices for that region.
+# using the configured inference profile, then the base model's us-east-1
+# estimate. See `calculate_price` in app/bedrock.py.
+# "default" pins prices for models without a listed Bedrock rate. Regional
+# overrides take precedence over both "default" and the catalog.
 # See: https://aws.amazon.com/bedrock/pricing/
 BEDROCK_PRICING = {
     "default": {
         "claude-v3-haiku": {"input": 0.00025, "output": 0.00125},
+        "claude-v3.5-haiku": {
+            "input": 0.0008,
+            "output": 0.004,
+            "cache_write_input": 0.001,
+            "cache_read_input": 0.00008,
+        },
+        "claude-v4-opus": {
+            "input": 0.015,
+            "output": 0.075,
+            "cache_write_input": 0.01875,
+            "cache_read_input": 0.0015,
+        },
         "claude-v3.5-sonnet": {
             "input": 0.00300,
             "output": 0.01500,
