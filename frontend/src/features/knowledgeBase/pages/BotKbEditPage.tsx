@@ -505,7 +505,9 @@ const BotKbEditPage: React.FC = () => {
       setIsLoading(true);
       getMyBot(botId)
         .then((bot) => {
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           setTools(bot.agent.tools);
           setTitle(bot.title);
           setDescription(bot.description);
