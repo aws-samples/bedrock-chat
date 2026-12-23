@@ -105,6 +105,7 @@ export const AVAILABLE_MODEL_KEYS = [
   'amazon-nova-pro',
   'amazon-nova-lite',
   'amazon-nova-micro',
+  'amazon-ergo-1.0',
   'deepseek-r1',
   'llama3-3-70b-instruct',
   'llama3-2-1b-instruct',

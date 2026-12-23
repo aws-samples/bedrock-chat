@@ -10,14 +10,18 @@ from typing import (
     Optional,
     TypedDict,
     TypeGuard,
+    TypeVar,
+    cast,
 )
 
 from app.config import (
     BEDROCK_PRICING,
     DEFAULT_DEEP_SEEK_GENERATION_CONFIG,
+    DEFAULT_ERGO_GENERATION_CONFIG,
     DEFAULT_GENERATION_CONFIG,
     DEFAULT_LLAMA_GENERATION_CONFIG,
     DEFAULT_MISTRAL_GENERATION_CONFIG,
+    REGIONAL_CRIS_PRICING,
 )
 from app.repositories.models.custom_bot import GenerationParamsModel
 from app.repositories.models.custom_bot_guardrails import BedrockGuardrailsModel
@@ -80,6 +84,8 @@ BASE_MODEL_IDS = {
     "amazon-nova-pro": "amazon.nova-pro-v1:0",
     "amazon-nova-lite": "amazon.nova-lite-v1:0",
     "amazon-nova-micro": "amazon.nova-micro-v1:0",
+    # Amazon Ergo models (inference profile only)
+    "amazon-ergo-1.0": "amazon.ergo-1.0",
     "deepseek-r1": "deepseek.r1-v1:0",
     "llama3-3-70b-instruct": "meta.llama3-3-70b-instruct-v1:0",
     "llama3-2-1b-instruct": "meta.llama3-2-1b-instruct-v1:0",
@@ -360,6 +366,41 @@ GLOBAL_INFERENCE_PROFILES = {
             "ap-northeast-1",
         ]
     },
+    "amazon-ergo-1.0": {
+        "supported_regions": [
+            "us-west-2",
+            "us-west-1",
+            "us-east-2",
+            "us-east-1",
+            "sa-east-1",
+            "mx-central-1",
+            "il-central-1",
+            "eu-west-3",
+            "eu-west-2",
+            "eu-west-1",
+            "eu-south-2",
+            "eu-south-1",
+            "eu-north-1",
+            "eu-central-2",
+            "eu-central-1",
+            "ca-west-1",
+            "ca-central-1",
+            "ap-southeast-7",
+            "ap-southeast-6",
+            "ap-southeast-5",
+            "ap-southeast-4",
+            "ap-southeast-3",
+            "ap-southeast-2",
+            "ap-southeast-1",
+            "ap-south-2",
+            "ap-south-1",
+            "ap-northeast-3",
+            "ap-northeast-2",
+            "ap-northeast-1",
+            "ap-east-2",
+            "af-south-1",
+        ]
+    },
 }
 
 # Regional inference profiles
@@ -607,6 +648,14 @@ REGIONAL_INFERENCE_PROFILES = {
     "deepseek-r1": {
         "supported_regions": {"us-east-1": "us", "us-east-2": "us", "us-west-2": "us"}
     },
+    "amazon-ergo-1.0": {
+        "supported_regions": {
+            "us-east-1": "us",
+            "us-east-2": "us",
+            "us-west-1": "us",
+            "us-west-2": "us",
+        }
+    },
     "llama3-3-70b-instruct": {
         "supported_regions": {"us-east-1": "us", "us-east-2": "us", "us-west-2": "us"}
     },
@@ -681,6 +730,11 @@ def _is_conversation_role(role: str) -> TypeGuard[ConversationRoleType]:
 def is_nova_model(model: type_model_name) -> bool:
     """Check if the model is an Amazon Nova model"""
     return "amazon-nova" in model
+
+
+def is_ergo_model(model: type_model_name) -> bool:
+    """Check if the model is an Amazon Ergo model"""
+    return model.startswith("amazon-ergo")
 
 
 def is_deepseek_model(model: type_model_name) -> bool:
@@ -830,6 +884,7 @@ def is_prompt_caching_supported(
             "amazon-nova-pro",
             "amazon-nova-lite",
             "amazon-nova-micro",
+            "amazon-ergo-1.0",
         ]
 
 
@@ -844,7 +899,9 @@ def is_multiple_system_prompt_content_supported(model: type_model_name):
 
 
 def is_unsigned_reasoning_content_supported(model: type_model_name):
-    return not (is_deepseek_model(model) or is_gpt_oss_model(model))
+    return not (
+        is_deepseek_model(model) or is_gpt_oss_model(model) or is_ergo_model(model)
+    )
 
 
 class InferenceConfiguration(TypedDict):
@@ -1041,6 +1098,47 @@ def _prepare_llama_model_params(
     }
 
 
+def _prepare_ergo_model_params(
+    model: type_model_name, generation_params: Optional[GenerationParamsModel] = None
+) -> ConverseConfiguration:
+    """Prepare inference configuration for Amazon Ergo models.
+    Ergo always reasons, so Claude-specific thinking and top_k fields are omitted.
+    """
+    inference_config: InferenceConfiguration = {
+        "maxTokens": (
+            generation_params.max_tokens
+            if generation_params
+            else DEFAULT_ERGO_GENERATION_CONFIG["max_tokens"]
+        ),
+        "temperature": (
+            generation_params.temperature
+            if generation_params
+            else DEFAULT_ERGO_GENERATION_CONFIG["temperature"]
+        ),
+        "topP": (
+            generation_params.top_p
+            if generation_params
+            else DEFAULT_ERGO_GENERATION_CONFIG["top_p"]
+        ),
+    }
+
+    stop_sequences = (
+        generation_params.stop_sequences
+        if (
+            generation_params
+            and generation_params.stop_sequences
+            and any(generation_params.stop_sequences)
+        )
+        else DEFAULT_ERGO_GENERATION_CONFIG.get("stop_sequences", [])
+    )
+    if stop_sequences:
+        inference_config["stopSequences"] = stop_sequences
+
+    return {
+        "inferenceConfig": inference_config,
+    }
+
+
 def _prepare_nova_model_params(
     model: type_model_name, generation_params: Optional[GenerationParamsModel] = None
 ) -> ConverseConfiguration:
@@ -1107,6 +1205,103 @@ def _to_guardrails_grounding_source(
     )
 
 
+_TMessage = TypeVar("_TMessage")
+
+
+def _has_tool_result_block(message: dict[str, Any]) -> bool:
+    """Whether the message carries toolResult content blocks.
+
+    Both Bedrock ``MessageTypeDef`` and Strands ``Message`` mark tool results
+    with a ``toolResult`` key, so this works for either message format.
+    """
+    return any("toolResult" in block for block in message["content"])
+
+
+def drop_turns_emptied_by_reasoning_filter(
+    messages: list[_TMessage],
+) -> list[_TMessage]:
+    """Drop assistant turns that reasoning filtering emptied, together with the
+    user turn right before each one, so that user/assistant roles still alternate
+    and Converse accepts the request.
+
+    Models without unsigned reasoning support (Ergo, DeepSeek R1, GPT-OSS) drop
+    reasoning blocks without a signature, which can leave an assistant turn with
+    no content at all. The final user turn is never dropped, and the input list
+    is returned unchanged when no assistant turn is empty.
+
+    A user turn holding toolResult blocks is never dropped either: dropping it
+    would orphan the toolUse block of the assistant turn before it, which
+    Converse also rejects. Only the empty assistant turn is dropped in that
+    case, and the user turn after it is merged into the toolResult turn
+    (toolResult blocks first, then the following content) to keep the roles
+    alternating.
+
+    Both Bedrock ``MessageTypeDef`` and Strands ``Message`` are dicts with
+    ``role`` and ``content`` keys, so this works for either message list.
+    """
+    entries = cast(list[dict[str, Any]], messages)
+
+    if not any(
+        message["role"] == "assistant" and not message["content"] for message in entries
+    ):
+        return messages
+
+    # The final user turn is the current prompt: never drop it.
+    final_user_index = max(
+        (i for i, message in enumerate(entries) if message["role"] == "user"),
+        default=None,
+    )
+
+    result: list[dict[str, Any]] = []
+    # Original index of the message kept at each position of ``result``.
+    kept_indices: list[int] = []
+    # Set when the user turn kept before a dropped empty assistant turn has to
+    # absorb the user turn following it.
+    merge_next_user_turn = False
+
+    for i, message in enumerate(entries):
+        if message["role"] == "assistant" and not message["content"]:
+            previous = result[-1] if result else None
+            if (
+                previous is not None
+                and previous["role"] == "user"
+                and kept_indices[-1] != final_user_index
+            ):
+                if _has_tool_result_block(previous):
+                    # Dropping the toolResult turn would orphan the toolUse
+                    # block of the assistant turn before it. Keep it, and merge
+                    # the next user turn into it once the empty assistant turn
+                    # is gone.
+                    merge_next_user_turn = True
+                else:
+                    # Drop the preceding user turn too, otherwise two user
+                    # turns would be adjacent once the empty assistant turn is
+                    # gone.
+                    result.pop()
+                    kept_indices.pop()
+            continue
+
+        if (
+            merge_next_user_turn
+            and message["role"] == "user"
+            and result
+            and result[-1]["role"] == "user"
+        ):
+            merged = result[-1]
+            result[-1] = {
+                **merged,
+                "content": [*(merged["content"]), *(message["content"])],
+            }
+            merge_next_user_turn = False
+            continue
+
+        merge_next_user_turn = False
+        result.append(message)
+        kept_indices.append(i)
+
+    return cast(list[_TMessage], result)
+
+
 def simple_message_models_to_bedrock_messages(
     simple_messages: list[SimpleMessageModel],
     model: type_model_name,
@@ -1166,6 +1361,10 @@ def simple_message_models_to_bedrock_messages(
         if _is_conversation_role(message.role)
     ]
 
+    # Reasoning filtering can leave an assistant turn with no content, which
+    # Converse rejects. Drop the emptied turns before adding cache points.
+    messages = drop_turns_emptied_by_reasoning_filter(messages)
+
     if prompt_caching_enabled and is_prompt_caching_supported(model, target="message"):
         for order, message in enumerate(
             filter(lambda m: m["role"] == "user", reversed(messages))
@@ -1195,6 +1394,10 @@ def generation_params_to_converse_configuration(
     if is_nova_model(model):
         # Special handling for Nova models
         converse_configuration = _prepare_nova_model_params(model, generation_params)
+
+    elif is_ergo_model(model):
+        # Special handling for Amazon Ergo models
+        converse_configuration = _prepare_ergo_model_params(model, generation_params)
 
     elif is_deepseek_model(model):
         # Special handling for DeepSeek models
@@ -1531,6 +1734,15 @@ def calculate_price(
         logger.warning(f"No pricing defined for model '{model}'. Recording price 0.")
         return 0.0
 
+    regional_price = REGIONAL_CRIS_PRICING.get(model)
+    if regional_price and _uses_regional_profile(model, region):
+        return (
+            regional_price["input"] * input_tokens / 1000.0
+            + regional_price["output"] * output_tokens / 1000.0
+            + regional_price["cache_read_input"] * cache_read_input_tokens / 1000.0
+            + regional_price["cache_write_input"] * cache_write_input_tokens / 1000.0
+        )
+
     input_price = (
         BEDROCK_PRICING.get(region, {})
         .get(model, {})
@@ -1594,6 +1806,17 @@ def get_regional_inference_profile_id(
     return f"{area}.{base_model_id}"
 
 
+def _uses_regional_profile(model: type_model_name, source_region: str) -> bool:
+    """True when get_model_id resolves the model to a regional cross-region profile."""
+    if ENABLE_BEDROCK_GLOBAL_INFERENCE and get_global_inference_profile_id(
+        model, source_region
+    ):
+        return False
+    return ENABLE_BEDROCK_CROSS_REGION_INFERENCE and bool(
+        get_regional_inference_profile_id(model, source_region)
+    )
+
+
 def get_model_id(
     model: type_model_name,
     enable_global: bool = ENABLE_BEDROCK_GLOBAL_INFERENCE,
@@ -1625,6 +1848,12 @@ def get_model_id(
             logger.warning(
                 f"Region '{bedrock_region}' does not support cross-region inference for model '{model}'."
             )
+
+    if is_ergo_model(model):
+        raise ValueError(
+            f"Model '{model}' cannot be invoked directly in region '{bedrock_region}': "
+            "it requires an enabled global or regional cross-region inference profile supported in that region."
+        )
 
     # 3. Use standalone model (no global or cross-region inference)
     logger.info(f"Using local model ID: {base_model_id} for model '{model}'")

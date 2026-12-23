@@ -134,6 +134,11 @@ const translation = {
         description:
           'A text-only model that delivers the lowest latency responses in the Amazon Nova family of models at a very low cost.',
       },
+      'amazon-ergo-1.0': {
+        label: 'Amazon Ergo 1.0',
+        description:
+          'Fast, cost-effective open-weights reasoning model for software engineering and agentic workflows with a 1M-token context window. Text-only.',
+      },
       'deepseek-r1': {
         label: 'DeepSeek R1',
         description:
