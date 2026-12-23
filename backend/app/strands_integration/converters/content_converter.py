@@ -2,6 +2,8 @@
 Content conversion utilities for Strands integration.
 """
 
+import logging
+
 from app.repositories.models.conversation import (
     AttachmentContentModel,
     ContentModel,
@@ -18,6 +20,8 @@ from app.strands_integration.converters.tool_converter import (
     tool_result_model_to_strands_tool_result_content,
 )
 from strands.types.content import ContentBlock
+
+logger = logging.getLogger(__name__)
 
 
 def _text_content_model_to_strands_content_blocks(
@@ -59,26 +63,29 @@ def _attachment_content_model_to_strands_content_blocks(
     """Convert AttachmentContentModel to Strands ContentBlock format."""
 
     format, name = content.format_and_name
-    return [
-        {
-            "document": (
-                {
+    if format is not None:
+        return [
+            {
+                "document": {
                     "format": format,
                     "name": name,
                     "source": {
                         "bytes": content.body,
                     },  # Use body directly (already base64)
-                }
-                if format is not None
-                else {
-                    "name": name,
-                    "source": {
-                        "bytes": content.body,
-                    },
-                }
-            ),
-        },
-    ]
+                },
+            },
+        ]
+
+    # Converse rejects a document block without `format` ("Document format is
+    # required"), so send other text files (e.g. `.tex`, `.py`) as text.
+    text = content.to_text()
+    if text is not None:
+        return [{"text": text}]
+
+    logger.warning(
+        f"Skipping attachment '{content.file_name}': unsupported format and not UTF-8 text"
+    )
+    return []
 
 
 def _tool_use_content_model_to_strands_content_blocks(
