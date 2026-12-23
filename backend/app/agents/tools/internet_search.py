@@ -2,6 +2,7 @@ import json
 import logging
 
 from app.agents.tools.agent_tool import AgentTool
+from app.bedrock import get_model_id
 from app.repositories.models.custom_bot import BotModel, InternetToolModel
 from app.routes.schemas.conversation import type_model_name
 from app.utils import get_bedrock_runtime_client
@@ -56,7 +57,7 @@ Content: {content}
 Summary:"""
 
         response = client.invoke_model(
-            modelId="anthropic.claude-3-haiku-20240307-v1:0",
+            modelId=get_model_id("claude-v4.5-haiku"),
             contentType="application/json",
             accept="application/json",
             body=json.dumps(
