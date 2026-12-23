@@ -1,8 +1,17 @@
+import logging
 import os
 from typing import TypedDict
 
 import boto3
-from app.repositories.custom_bot import update_knowledge_base_id
+from app.repositories.common import RecordNotFoundError
+from app.repositories.custom_bot import (
+    find_shared_knowledge_base_bots,
+    update_knowledge_base_id,
+)
+from app.repositories.models.custom_bot_kb import calc_knowledge_base_hash
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 BEDROCK_REGION = os.environ.get("BEDROCK_REGION")
 
@@ -76,6 +85,25 @@ def handler(event, context):
 
     # Dict of data sources that require entire synchronization. Key is data source ID.
     data_sources: dict[str, DataSource] = {}
+
+    # Re-point bots that are not queued but no longer reference the Knowledge Base
+    # built for their settings. This happens when a Knowledge Base was replaced,
+    # e.g. after the hash calculation changed. Their documents are not in the new
+    # Knowledge Base yet, so it needs an entire synchronization.
+    queued_bot_ids = {queued_bot["BotId"] for queued_bot in queued_bots or []}
+    for knowledge_base_hash in repoint_stale_bots(knowledge_bases, queued_bot_ids):
+        knowledge_base = knowledge_bases[knowledge_base_hash]
+        data_sources.update(
+            (
+                data_source_id,
+                {
+                    "KnowledgeBaseId": knowledge_base["knowledge_base_id"],
+                    "DataSourceId": data_source_id,
+                    "FilesDiffs": [],
+                },
+            )
+            for data_source_id in knowledge_base["data_source_ids"]
+        )
 
     if queued_bots:
         # If there are `QUEUED` bots, synchronize only shared Knowledge Bases that they reference.
@@ -158,3 +186,52 @@ def handler(event, context):
             else {}
         ),
     }
+
+
+def repoint_stale_bots(
+    knowledge_bases: dict[str, KnowledgeBase], excluded_bot_ids: set[str]
+) -> set[str]:
+    """Point shared Knowledge Base bots at the Knowledge Base built for their settings.
+
+    Args:
+        knowledge_bases (dict[str, KnowledgeBase]): Knowledge Bases built by `BrChatSharedKbStack`. Key is knowledge base hash.
+        excluded_bot_ids (set[str]): Bots to skip, because they are handled as queued bots.
+
+    Returns:
+        set[str]: Hashes of the Knowledge Bases that stale bots were re-pointed to.
+    """
+    repointed_hashes: set[str] = set()
+    for bot in find_shared_knowledge_base_bots():
+        if bot.id in excluded_bot_ids or bot.bedrock_knowledge_base is None:
+            continue
+
+        knowledge_base_hash = calc_knowledge_base_hash(bot.bedrock_knowledge_base)
+        knowledge_base = knowledge_bases.get(knowledge_base_hash)
+        if knowledge_base is None:
+            continue
+
+        if (
+            bot.bedrock_knowledge_base.knowledge_base_id
+            == knowledge_base["knowledge_base_id"]
+        ):
+            continue
+
+        logger.info(
+            f"Re-pointing bot {bot.id} from Knowledge Base "
+            f"{bot.bedrock_knowledge_base.knowledge_base_id} to {knowledge_base['knowledge_base_id']}"
+        )
+        try:
+            update_knowledge_base_id(
+                user_id=bot.owner_user_id,
+                bot_id=bot.id,
+                knowledge_base_id=knowledge_base["knowledge_base_id"],
+                data_source_ids=knowledge_base["data_source_ids"],
+            )
+        except RecordNotFoundError:
+            # The bot was deleted after the scan.
+            logger.info(f"Bot {bot.id} no longer exists, skipping")
+            continue
+
+        repointed_hashes.add(knowledge_base_hash)
+
+    return repointed_hashes
