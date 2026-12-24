@@ -3,7 +3,7 @@ Message conversion utilities for Strands integration.
 """
 
 import logging
-from typing import TypeGuard
+from typing import TYPE_CHECKING, TypeGuard, cast
 
 from app.bedrock import (
     collapse_conversation_messages,
@@ -31,6 +31,9 @@ from app.strands_integration.converters.content_converter import (
     content_model_to_strands_content_blocks,
     strands_content_block_to_content_model,
 )
+
+if TYPE_CHECKING:
+    from mypy_boto3_bedrock_runtime.type_defs import MessageTypeDef
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +112,10 @@ def simple_message_models_to_strands_messages(
         for message in simple_messages
         if _is_conversation_role(message.role)
     ]
-    messages = collapse_conversation_messages(messages)
+    messages = cast(
+        Messages,
+        collapse_conversation_messages(cast("list[MessageTypeDef]", messages)),
+    )
 
     # Add message cache points (same logic as legacy bedrock.py)
     if prompt_caching_enabled and is_prompt_caching_supported(model, target="message"):

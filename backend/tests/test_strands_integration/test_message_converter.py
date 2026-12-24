@@ -28,7 +28,12 @@ class TestMessageConverter(unittest.TestCase):
             with self.subTest(converter=convert.__name__):
                 self.assertEqual(
                     convert(history, "claude-v4-sonnet", prompt_caching_enabled=False),
-                    [{"role": "user", "content": [{"text": "hello"}, {"text": "again"}]}],
+                    [
+                        {
+                            "role": "user",
+                            "content": [{"text": "hello"}, {"text": "again"}],
+                        }
+                    ],
                 )
 
 

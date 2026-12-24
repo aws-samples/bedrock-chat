@@ -1107,8 +1107,10 @@ def _to_guardrails_grounding_source(
     )
 
 
-def collapse_conversation_messages(messages: list) -> list:
-    collapsed = []
+def collapse_conversation_messages(
+    messages: list[MessageTypeDef],
+) -> list[MessageTypeDef]:
+    collapsed: list[MessageTypeDef] = []
     for message in messages:
         if not message["content"]:
             continue
