@@ -220,6 +220,7 @@ npm ci
   - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: ช่วง IP Address ที่อนุญาต
   - `enableLambdaSnapStart`: ค่าเริ่มต้นคือ true ตั้งค่าเป็น false หากกำลัง deploy ไปยัง[ภูมิภาคที่ไม่รองรับ Lambda SnapStart สำหรับฟังก์ชัน Python](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions)
   - `globalAvailableModels`: ค่าเริ่มต้นคือทั้งหมด หากตั้งค่า (รายการ model ID) จะควบคุมโมเดลที่ปรากฏในเมนูแบบเลื่อนลงทั่วทั้งการแชทสำหรับผู้ใช้ทุกคนและระหว่างการสร้างบอทในแอปพลิเคชัน Bedrock Chat
+  - `allowedExistingKnowledgeBaseIds`: ค่าเริ่มต้นคือไม่มี รายการ ID ของ Knowledge Base (ใน `bedrockRegion` ของบัญชีเดียวกัน) ที่บอทสามารถอ้างอิงเป็น Knowledge Base ที่มีอยู่ ผู้ใช้ทุกคนที่สร้างบอทได้จะอ่าน Knowledge Base ที่ระบุได้ ดู [Restricting existing Knowledge Bases](./migration/EXISTING_KNOWLEDGE_BASE_ALLOWLIST.md)
   - `logoPath`: เส้นทางสัมพันธ์ภายใต้ `frontend/public` ที่ชี้ไปยังรูปภาพที่แสดงที่ด้านบนของลิ้นชักแอปพลิเคชัน
 รองรับ model ID ต่อไปนี้ (โปรดตรวจสอบว่าได้เปิดใช้งานในคอนโซล Bedrock ภายใต้ Model access ในภูมิภาคที่คุณ deploy):
 - **Claude Models:** `claude-v4-opus`, `claude-v4.1-opus`, `claude-v4-sonnet`, `claude-v3.5-sonnet`, `claude-v3.5-sonnet-v2`, `claude-v3.7-sonnet`, `claude-v3.5-haiku`, `claude-v3-haiku`, `claude-v3-opus`

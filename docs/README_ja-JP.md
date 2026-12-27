@@ -220,6 +220,7 @@ npm ci
   - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: 許可するIPアドレスの範囲。
   - `enableLambdaSnapStart`: デフォルトはtrue。[Pythonの関数でLambda SnapStartをサポートしていないリージョン](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions)にデプロイする場合はfalseに設定します。
   - `globalAvailableModels`: デフォルトはすべて。設定する場合（モデルIDのリスト）、Bedrock Chatアプリケーションのすべてのユーザーのチャット全体とボット作成時に、ドロップダウンメニューに表示されるモデルをグローバルに制御できます。
+  - `allowedExistingKnowledgeBaseIds`: デフォルトはなし。ボットが既存のKnowledge Baseとして参照できるKnowledge BaseのIDのリスト（同じアカウントの`bedrockRegion`にあるもの）。ボットを作成できるすべてのユーザーが、列挙したKnowledge Baseを読めるようになります。詳しくは[既存の Knowledge Base の制限](./migration/EXISTING_KNOWLEDGE_BASE_ALLOWLIST_ja-JP.md)を参照してください。
   - `logoPath`: アプリケーションドロワーの上部に表示される画像を指す`frontend/public`以下の相対パス。
 以下のモデルIDがサポートされています（デプロイリージョンのBedrockコンソールのModel accessでも有効化されていることを確認してください）:
 - **Claude Models:** `claude-v4-opus`, `claude-v4.1-opus`, `claude-v4-sonnet`, `claude-v3.5-sonnet`, `claude-v3.5-sonnet-v2`, `claude-v3.7-sonnet`, `claude-v3.5-haiku`, `claude-v3-haiku`, `claude-v3-opus`

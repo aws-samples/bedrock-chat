@@ -220,6 +220,7 @@ npm ci
   - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: 允许的 IP 地址范围。
   - `enableLambdaSnapStart`: 默认为 true。如果部署到[不支持 Python 函数 Lambda SnapStart 的区域](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions)，则设置为 false。
   - `globalAvailableModels`: 默认为全部。如果设置（模型 ID 列表），可以在 Bedrock Chat 应用程序中全局控制所有用户的聊天下拉菜单和创建机器人时显示的模型。
+  - `allowedExistingKnowledgeBaseIds`: 默认为无。机器人可以作为现有 Knowledge Base 引用的 Knowledge Base ID 列表（位于同一账户的 `bedrockRegion` 中）。所有可以创建机器人的用户都能读取列出的 Knowledge Base。请参阅 [Restricting existing Knowledge Bases](./migration/EXISTING_KNOWLEDGE_BASE_ALLOWLIST.md)。
   - `logoPath`: 指向在应用程序抽屉顶部显示的图像的 `frontend/public` 下的相对路径。
 支持以下模型 ID（请确保它们在部署区域的 Bedrock 控制台中的"模型访问"下也已启用）：
 - **Claude 模型:** `claude-v4-opus`, `claude-v4.1-opus`, `claude-v4-sonnet`, `claude-v3.5-sonnet`, `claude-v3.5-sonnet-v2`, `claude-v3.7-sonnet`, `claude-v3.5-haiku`, `claude-v3-haiku`, `claude-v3-opus`
