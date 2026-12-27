@@ -1,5 +1,7 @@
-import type { Meta } from '@storybook/react-vite';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { expect, fn } from 'storybook/test';
 
 import ChatMessage from './ChatMessage';
 import { DisplayMessageContent } from '../@types/conversation';
@@ -341,4 +343,33 @@ export const ConversationWithAgnet = () => {
       ))}
     </>
   );
+};
+
+export const EditRegeneratedMessage: StoryObj<typeof ChatMessage> = {
+  args: {
+    onSubmit: fn(),
+    chatContent: {
+      id: '1-2',
+      role: 'user',
+      content: [{ contentType: 'text', body: 'What is RAG?' }],
+      model: 'claude-v3.5-sonnet',
+      feedback: null,
+      usedChunks: null,
+      parent: 'system',
+      children: ['2'],
+      sibling: ['1-1', '1-2'],
+      thinkingLog: null,
+    },
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const [, , editButton] = canvas.getAllByRole('button');
+    await userEvent.click(editButton);
+    await userEvent.type(canvas.getByRole('textbox'), ' In short.');
+    await userEvent.click(canvas.getByText(i18next.t('button.SaveAndSubmit')));
+
+    await expect(args.onSubmit).toHaveBeenCalledWith(
+      '1-2',
+      'What is RAG? In short.'
+    );
+  },
 };
