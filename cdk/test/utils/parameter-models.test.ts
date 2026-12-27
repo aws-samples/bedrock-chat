@@ -338,6 +338,45 @@ describe("resolveBedrockChatParameters", () => {
       // Then
       expect(result.allowedCountries).toEqual(["US", "GB"]);
     });
+
+    test("should default allowedExistingKnowledgeBaseIds to empty array", () => {
+      // Given
+      const app = createTestApp();
+
+      // When
+      const result = resolveBedrockChatParameters(app);
+
+      // Then
+      expect(result.allowedExistingKnowledgeBaseIds).toEqual([]);
+    });
+
+    test("should parse allowedExistingKnowledgeBaseIds from CDK context", () => {
+      // Given
+      const app = createTestApp({
+        allowedExistingKnowledgeBaseIds: ["ABCDEFGHIJ", "0123456789"],
+      });
+
+      // When
+      const result = resolveBedrockChatParameters(app);
+
+      // Then
+      expect(result.allowedExistingKnowledgeBaseIds).toEqual([
+        "ABCDEFGHIJ",
+        "0123456789",
+      ]);
+    });
+
+    test("should throw ZodError when allowedExistingKnowledgeBaseIds contains an invalid ID", () => {
+      // Given
+      const app = createTestApp({
+        allowedExistingKnowledgeBaseIds: [
+          "arn:aws:bedrock:us-east-1:123456789012:knowledge-base/ABCDEFGHIJ",
+        ],
+      });
+
+      // When/Then
+      expect(() => resolveBedrockChatParameters(app)).toThrow(ZodError);
+    });
   });
 
   test("should correctly parse parameters mimicking cdk.json context properties", () => {

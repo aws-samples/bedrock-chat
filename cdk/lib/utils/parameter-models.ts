@@ -18,6 +18,9 @@ export const BotStoreLanguageSchema = z.enum([
   "ms",
 ]);
 
+// ID of a Bedrock Knowledge Base, e.g. "ABCDEFGHIJ"
+const KnowledgeBaseIdSchema = z.string().regex(/^[0-9a-zA-Z]{10}$/);
+
 /**
  * Base parameters schema that is common across all entry points
  */
@@ -117,6 +120,12 @@ const BedrockChatParametersSchema = BaseParametersSchema.extend({
 
   // Default model to be selected when user first visits the app
   defaultModel: z.string().optional(),
+  // IDs of Knowledge Bases which bots can refer to as an existing Knowledge Base.
+  // If not configured (empty array), no existing Knowledge Base can be used.
+  // The Knowledge Bases must be in `bedrockRegion` of the same account.
+  allowedExistingKnowledgeBaseIds: z
+    .array(KnowledgeBaseIdSchema)
+    .default([]),
 
   // Model used for generating conversation titles
   // (defaults to defaultModel, then a hardcoded default in get_title_model())
@@ -277,6 +286,9 @@ export function resolveBedrockChatParameters(
     botStoreLanguage: app.node.tryGetContext("botStoreLanguage"),
     globalAvailableModels: app.node.tryGetContext("globalAvailableModels"),
     defaultModel: app.node.tryGetContext("defaultModel"),
+    allowedExistingKnowledgeBaseIds: app.node.tryGetContext(
+      "allowedExistingKnowledgeBaseIds"
+    ),
     titleModel: app.node.tryGetContext("titleModel"),
     logoPath: app.node.tryGetContext("logoPath"),
     devAccessIamRoleArn: app.node.tryGetContext("devAccessIamRoleArn"),

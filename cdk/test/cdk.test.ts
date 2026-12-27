@@ -215,6 +215,54 @@ describe("Bedrock Chat Stack Test", () => {
     const template = Template.fromStack(stack);
 
     template.resourceCountIs("AWS::Cognito::UserPoolIdentityProvider", 0);
+
+    // Knowledge Bases not created by Bedrock Chat cannot be read (no allowlist).
+    template.hasResourceProperties("AWS::IAM::ManagedPolicy", {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: "Deny",
+            Action: Match.arrayWith(["bedrock:Retrieve", "bedrock:GetKnowledgeBase"]),
+            Resource: "*",
+            Condition: {
+              StringNotLike: {
+                "aws:ResourceTag/aws:cloudformation:stack-name": [
+                  "BrChatSharedKbStack",
+                  "BrChatKbStack*",
+                ],
+              },
+            },
+          }),
+        ]),
+      },
+    });
+    // The policy is exported to the published APIs, and attached to the backend API and WebSocket roles.
+    template.hasOutput("KnowledgeBaseAccessPolicyArn", {
+      Export: { Name: "test--BedrockClaudeChatKnowledgeBaseAccessPolicyArn" },
+    });
+    const [policyId] = Object.keys(
+      template.findResources("AWS::IAM::ManagedPolicy")
+    );
+    const rolesWithPolicy = Object.values(
+      template.findResources("AWS::IAM::Role", {
+        Properties: {
+          ManagedPolicyArns: Match.arrayWith([{ Ref: policyId }]),
+        },
+      })
+    );
+    expect(rolesWithPolicy).toHaveLength(2);
+
+    // The allowlist is stored in an SSM parameter read at runtime, and its name is exported.
+    template.hasResourceProperties("AWS::SSM::Parameter", {
+      Name: "/bedrock-chat/test/allowed-existing-knowledge-base-ids",
+      Type: "String",
+      Value: "[]",
+    });
+    template.hasOutput("AllowedExistingKnowledgeBaseIdsParameterName", {
+      Export: {
+        Name: "test--BedrockClaudeChatAllowedExistingKnowledgeBaseIdsParameterName",
+      },
+    });
   });
 
   test("custom domain configuration", () => {
@@ -685,11 +733,17 @@ describe("Bedrock Knowledge Base Stack", () => {
       overlapPercentage,
       filenames: knowledge.filenames,
       sourceUrls: knowledge.source_urls,
-      existKnowledgeBaseId: undefined,
+      existKnowledgeBaseId: params.existKnowledgeBaseId,
     });
-
     return Template.fromStack(stack);
   };
+
+  test("kb stack with existing knowledge base creates no knowledge base", () => {
+    const template = setupStack({ existKnowledgeBaseId: "ABCDEFGHIJ" });
+
+    // The existing Knowledge Base is not a resource of the stack, so it is not regarded as created by Bedrock Chat.
+    template.resourceCountIs("AWS::Bedrock::KnowledgeBase", 0);
+  });
 
   test("default kb stack", () => {
     const template = setupStack({

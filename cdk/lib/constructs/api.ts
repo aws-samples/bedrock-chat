@@ -18,6 +18,7 @@ import {
 import { Auth } from "./auth";
 import { Stack } from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as ssm from "aws-cdk-lib/aws-ssm";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as path from "path";
 import { IBucket } from "aws-cdk-lib/aws-s3";
@@ -51,6 +52,10 @@ export interface ApiProps {
   readonly openSearchEndpoint?: string;
   readonly globalAvailableModels?: string[];
   readonly defaultModel?: string;
+  // `allowedExistingKnowledgeBaseIds` read at runtime. See BedrockChatStack.
+  readonly allowedExistingKnowledgeBaseIdsParameter: ssm.IStringParameter;
+  // Restricts reading Knowledge Bases. See createKnowledgeBaseAccessPolicy.
+  readonly knowledgeBaseAccessPolicy: iam.IManagedPolicy;
   readonly titleModel?: string;
   readonly logoPath?: string;
 }
@@ -110,6 +115,9 @@ export class Api extends Construct {
         resources: ["*"],
       })
     );
+    // Defense in depth: only Knowledge Bases created by Bedrock Chat or allowed explicitly can be read.
+    handlerRole.addManagedPolicy(props.knowledgeBaseAccessPolicy);
+    props.allowedExistingKnowledgeBaseIdsParameter.grantRead(handlerRole);
     handlerRole.addToPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
@@ -305,6 +313,8 @@ export class Api extends Construct {
           ? JSON.stringify(props.globalAvailableModels)
           : "[]",
         DEFAULT_MODEL: props.defaultModel || "",
+        ALLOWED_EXISTING_KNOWLEDGE_BASE_IDS_PARAMETER_NAME:
+          props.allowedExistingKnowledgeBaseIdsParameter.parameterName,
         TITLE_MODEL: props.titleModel || "",
         OPENSEARCH_DOMAIN_ENDPOINT: props.openSearchEndpoint || "",
         LOGO_PATH: props.logoPath || "",
