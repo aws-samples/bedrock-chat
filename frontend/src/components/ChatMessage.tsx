@@ -131,9 +131,9 @@ const ChatMessage: React.FC<Props> = (props) => {
   );
 
   const onSubmit = useCallback(() => {
-    props.onSubmit?.(chatContent?.sibling[0] ?? '', changedContent);
+    props.onSubmit?.(chatContent?.id ?? '', changedContent);
     setIsEdit(false);
-  }, [changedContent, chatContent?.sibling, props]);
+  }, [changedContent, chatContent?.id, props]);
 
   const handleFeedbackSubmit = useCallback(
     (messageId: string, feedback: PutFeedbackRequest) => {
