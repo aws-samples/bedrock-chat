@@ -220,6 +220,7 @@ npm ci
   - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: 허용된 IP 주소 범위.
   - `enableLambdaSnapStart`: 기본값은 true입니다. [Python 함수에 대해 Lambda SnapStart를 지원하지 않는 리전](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions)에 배포하는 경우 false로 설정하세요.
   - `globalAvailableModels`: 기본값은 모두입니다. 설정된 경우(모델 ID 목록), Bedrock Chat 애플리케이션의 모든 사용자의 채팅과 봇 생성 시 드롭다운 메뉴에 나타나는 모델을 전역적으로 제어할 수 있습니다.
+  - `allowedExistingKnowledgeBaseIds`: 기본값은 없음입니다. 봇이 기존 Knowledge Base로 참조할 수 있는 Knowledge Base ID 목록(같은 계정의 `bedrockRegion`에 있는 것)입니다. 봇을 만들 수 있는 모든 사용자가 나열된 Knowledge Base를 읽을 수 있습니다. [Restricting existing Knowledge Bases](./migration/EXISTING_KNOWLEDGE_BASE_ALLOWLIST.md)를 참조하세요.
   - `logoPath`: 애플리케이션 드로어 상단에 표시되는 이미지를 가리키는 `frontend/public` 아래의 상대 경로.
 다음 모델 ID가 지원됩니다(배포 리전의 Bedrock 콘솔의 Model access에서 활성화되어 있는지 확인하세요):
 - **Claude 모델:** `claude-v4-opus`, `claude-v4.1-opus`, `claude-v4-sonnet`, `claude-v3.5-sonnet`, `claude-v3.5-sonnet-v2`, `claude-v3.7-sonnet`, `claude-v3.5-haiku`, `claude-v3-haiku`, `claude-v3-opus`

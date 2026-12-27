@@ -22,11 +22,13 @@ import { WebAclForCognito } from "./constructs/webacl-for-cognito";
 import { WebAclForPublishedApi } from "./constructs/webacl-for-published-api";
 import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as ssm from "aws-cdk-lib/aws-ssm";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as path from "path";
 import { BedrockCustomBotCodebuild } from "./constructs/bedrock-custom-bot-codebuild";
 import { BedrockSharedKnowledgeBasesCodebuild } from "./constructs/bedrock-shared-knowledge-bases-codebuild";
 import { BotStore, Language } from "./constructs/bot-store";
+import { createKnowledgeBaseAccessPolicy } from "./utils/knowledge-base-access";
 import { Duration } from "aws-cdk-lib";
 
 export interface BedrockChatStackProps extends StackProps {
@@ -54,6 +56,7 @@ export interface BedrockChatStackProps extends StackProps {
   readonly botStoreLanguage: Language;
   readonly globalAvailableModels?: string[];
   readonly defaultModel?: string;
+  readonly allowedExistingKnowledgeBaseIds?: string[];
   readonly titleModel?: string;
   readonly tokenValidMinutes: number;
   readonly alternateDomainName?: string;
@@ -233,6 +236,27 @@ export class BedrockChatStack extends cdk.Stack {
       enableRagReplicas: props.enableRagReplicas,
     });
 
+    // `allowedExistingKnowledgeBaseIds` read by the handlers at runtime, including the published APIs,
+    // so that changes apply without publishing them again.
+    // NOTE: Do not change the construct ID or the name. The name is exported to the published APIs.
+    const allowedExistingKnowledgeBaseIdsParameter = new ssm.StringParameter(
+      this,
+      "AllowedExistingKnowledgeBaseIds",
+      {
+        parameterName: `/bedrock-chat/${props.envName}/allowed-existing-knowledge-base-ids`,
+        description:
+          "IDs of Knowledge Bases that bots can refer to as an existing Knowledge Base (JSON array). Managed by the CDK parameter allowedExistingKnowledgeBaseIds.",
+        stringValue: JSON.stringify(props.allowedExistingKnowledgeBaseIds ?? []),
+      }
+    );
+
+    // Restricts reading Knowledge Bases. Shared with the published APIs through an export.
+    const knowledgeBaseAccessPolicy = createKnowledgeBaseAccessPolicy(
+      this,
+      props.bedrockRegion,
+      props.allowedExistingKnowledgeBaseIds ?? []
+    );
+
     const backendApi = new Api(this, "BackendApi", {
       envName: props.envName,
       envPrefix: props.envPrefix,
@@ -254,6 +278,8 @@ export class BedrockChatStack extends cdk.Stack {
       openSearchEndpoint: botStore?.openSearchEndpoint,
       globalAvailableModels: props.globalAvailableModels,
       defaultModel: props.defaultModel,
+      allowedExistingKnowledgeBaseIdsParameter,
+      knowledgeBaseAccessPolicy,
       titleModel: props.titleModel,
       logoPath: props.logoPath,
     });
@@ -305,6 +331,8 @@ export class BedrockChatStack extends cdk.Stack {
       enableBedrockCrossRegionInference:
         props.enableBedrockCrossRegionInference,
       enableLambdaSnapStart: props.enableLambdaSnapStart,
+      allowedExistingKnowledgeBaseIdsParameter,
+      knowledgeBaseAccessPolicy,
     });
     frontend.buildViteApp({
       backendApiEndpoint: backendApi.api.apiEndpoint,
@@ -356,6 +384,14 @@ export class BedrockChatStack extends cdk.Stack {
     new CfnOutput(this, "ConversationTableNameV3", {
       value: database.conversationTable.tableName,
       exportName: `${props.envPrefix}${sepHyphen}BedrockClaudeChatConversationTableName`,
+    });
+    new CfnOutput(this, "AllowedExistingKnowledgeBaseIdsParameterName", {
+      value: allowedExistingKnowledgeBaseIdsParameter.parameterName,
+      exportName: `${props.envPrefix}${sepHyphen}BedrockClaudeChatAllowedExistingKnowledgeBaseIdsParameterName`,
+    });
+    new CfnOutput(this, "KnowledgeBaseAccessPolicyArn", {
+      value: knowledgeBaseAccessPolicy.managedPolicyArn,
+      exportName: `${props.envPrefix}${sepHyphen}BedrockClaudeChatKnowledgeBaseAccessPolicyArn`,
     });
     new CfnOutput(this, "BotTableNameV3", {
       value: database.botTable.tableName,

@@ -2,6 +2,10 @@ import logging
 from typing import Any, TypedDict
 from urllib.parse import urlparse
 
+from app.knowledge_base_access import (
+    is_shared_knowledge_base,
+    validate_existing_knowledge_base_id,
+)
 from app.repositories.knowledge_base import get_knowledge_base_info
 from app.repositories.models.conversation import (
     RelatedDocumentModel,
@@ -64,11 +68,13 @@ def _bedrock_knowledge_base_search(bot: BotModel, query: str) -> list[SearchResu
 
     limit = bot.bedrock_knowledge_base.search_params.max_results
     # Use exist_knowledge_base_id if available, otherwise use knowledge_base_id
-    knowledge_base_id = (
-        bot.bedrock_knowledge_base.exist_knowledge_base_id
-        if bot.bedrock_knowledge_base.exist_knowledge_base_id is not None
-        else bot.bedrock_knowledge_base.knowledge_base_id
-    )
+    knowledge_base_id: str | None
+    if bot.bedrock_knowledge_base.exist_knowledge_base_id is not None:
+        knowledge_base_id = bot.bedrock_knowledge_base.exist_knowledge_base_id
+        # Check again on retrieval, because the bot may have been saved before the check was introduced.
+        validate_existing_knowledge_base_id(knowledge_base_id)
+    else:
+        knowledge_base_id = bot.bedrock_knowledge_base.knowledge_base_id
     assert knowledge_base_id is not None, "knowledge_base_id must be set"
 
     try:
@@ -83,7 +89,11 @@ def _bedrock_knowledge_base_search(bot: BotModel, query: str) -> list[SearchResu
                 }
             },
         }
-        if bot.bedrock_knowledge_base.type == "shared":
+        # Decide by the target Knowledge Base, not only by the bot's type,
+        # so that the shared Knowledge Base is never searched without the filter.
+        if bot.bedrock_knowledge_base.type == "shared" or is_shared_knowledge_base(
+            knowledge_base_id
+        ):
             # Specify the Bot ID as a filter condition for the shared Knowledge Base.
             retrieve_parameter["retrievalConfiguration"]["vectorSearchConfiguration"]["filter"] = {  # type: ignore
                 "listContains": {

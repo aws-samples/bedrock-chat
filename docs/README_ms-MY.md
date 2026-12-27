@@ -220,6 +220,7 @@ npm ci
   - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: Julat alamat IP yang dibenarkan.
   - `enableLambdaSnapStart`: Lalai kepada true. Tetapkan kepada false jika menggunakan [wilayah yang tidak menyokong Lambda SnapStart untuk fungsi Python](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions).
   - `globalAvailableModels`: Lalai kepada semua. Jika ditetapkan (senarai ID model), membolehkan kawalan global model yang muncul dalam menu dropdown merentasi perbualan untuk semua pengguna dan semasa penciptaan bot dalam aplikasi Bedrock Chat.
+  - `allowedExistingKnowledgeBaseIds`: Lalai kepada tiada. ID Knowledge Base (dalam `bedrockRegion` akaun yang sama) yang boleh dirujuk oleh bot sebagai Knowledge Base sedia ada. Semua pengguna yang boleh mencipta bot boleh membaca Knowledge Base yang disenaraikan. Lihat [Restricting existing Knowledge Bases](./migration/EXISTING_KNOWLEDGE_BASE_ALLOWLIST.md).
   - `logoPath`: Laluan relatif di bawah `frontend/public` yang menunjuk kepada imej yang dipaparkan di bahagian atas laci aplikasi.
 ID model berikut disokong (sila pastikan ia juga diaktifkan dalam konsol Bedrock di bawah Akses Model di wilayah penempatan anda):
 - **Model Claude:** `claude-v4-opus`, `claude-v4.1-opus`, `claude-v4-sonnet`, `claude-v3.5-sonnet`, `claude-v3.5-sonnet-v2`, `claude-v3.7-sonnet`, `claude-v3.5-haiku`, `claude-v3-haiku`, `claude-v3-opus`

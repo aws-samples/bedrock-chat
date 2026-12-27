@@ -4,6 +4,7 @@ from typing import Literal, TypeGuard
 
 from app.agents.tools.agent_tool import AgentTool as LegacyAgentTool
 from app.config import DEFAULT_GENERATION_CONFIG
+from app.knowledge_base_access import validate_existing_knowledge_base_id
 from app.repositories.common import RecordNotFoundError
 from app.repositories.custom_bot import (
     alias_exists,
@@ -110,6 +111,13 @@ def create_new_bot(user: User, bot_input: BotInput) -> BotOutput:
     """Create a new bot.
     Bot is created as private.
     """
+    if (
+        bot_input.bedrock_knowledge_base is not None
+        and bot_input.bedrock_knowledge_base.exist_knowledge_base_id is not None
+    ):
+        validate_existing_knowledge_base_id(
+            bot_input.bedrock_knowledge_base.exist_knowledge_base_id
+        )
 
     # Create initial knowledge
     source_urls = []
@@ -167,6 +175,22 @@ def modify_owned_bot(
     if not bot.is_editable_by_user(user):
         raise PermissionError(
             f"User {user.id} is not authorized to modify bot {bot_id}"
+        )
+
+    if (
+        modify_input.bedrock_knowledge_base is not None
+        and modify_input.bedrock_knowledge_base.exist_knowledge_base_id is not None
+        and modify_input.bedrock_knowledge_base.exist_knowledge_base_id
+        != (
+            bot.bedrock_knowledge_base.exist_knowledge_base_id
+            if bot.bedrock_knowledge_base
+            else None
+        )
+    ):
+        # An unchanged value is not checked here, so that the owner can still edit other settings.
+        # It is checked on retrieval anyway.
+        validate_existing_knowledge_base_id(
+            modify_input.bedrock_knowledge_base.exist_knowledge_base_id
         )
 
     source_urls = []
@@ -231,12 +255,17 @@ def modify_owned_bot(
     updated_kb: BedrockKnowledgeBaseModel | None = None
     if modify_input.bedrock_knowledge_base:
         updated_kb = (
+            # `knowledge_base_id` is managed by the embedding state machine. Never accept it from clients.
             current_bot_kb.model_copy(
-                update=modify_input.bedrock_knowledge_base.model_dump()
+                update=modify_input.bedrock_knowledge_base.model_dump(
+                    exclude={"knowledge_base_id"}
+                )
             )
             if current_bot_kb
             else BedrockKnowledgeBaseModel(
-                **modify_input.bedrock_knowledge_base.model_dump()
+                **modify_input.bedrock_knowledge_base.model_dump(
+                    exclude={"knowledge_base_id"}
+                )
             )
         )
     else:
@@ -308,7 +337,7 @@ def modify_owned_bot(
         agent=(
             Agent.model_validate(modify_input.agent.model_dump())
             if modify_input.agent
-            else Agent.model_validate({"tool": []})
+            else Agent.model_validate({"tools": []})
         ),
         knowledge=Knowledge(
             source_urls=source_urls,

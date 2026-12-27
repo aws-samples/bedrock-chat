@@ -36,6 +36,13 @@ const largeMessageBucketName = cdk.Fn.importValue(
   `${params.envPrefix}${sepHyphen}BedrockClaudeChatLargeMessageBucketName`
 );
 
+const allowedExistingKnowledgeBaseIdsParameterName = cdk.Fn.importValue(
+  `${params.envPrefix}${sepHyphen}BedrockClaudeChatAllowedExistingKnowledgeBaseIdsParameterName`
+);
+const knowledgeBaseAccessPolicyArn = cdk.Fn.importValue(
+  `${params.envPrefix}${sepHyphen}BedrockClaudeChatKnowledgeBaseAccessPolicyArn`
+);
+
 // NOTE: DO NOT change the stack id naming rule.
 new ApiPublishmentStack(app, `ApiPublishmentStack${params.publishedApiId}`, {
   env: {
@@ -67,6 +74,9 @@ new ApiPublishmentStack(app, `ApiPublishmentStack${params.publishedApiId}`, {
         : undefined,
   },
   deploymentStage: params.publishedApiDeploymentStage,
+  allowedExistingKnowledgeBaseIdsParameterName:
+    allowedExistingKnowledgeBaseIdsParameterName,
+  knowledgeBaseAccessPolicyArn: knowledgeBaseAccessPolicyArn,
   corsOptions: {
     allowOrigins: publishedApiAllowedOrigins,
     allowMethods: apigateway.Cors.ALL_METHODS,

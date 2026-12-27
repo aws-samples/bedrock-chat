@@ -614,7 +614,10 @@ class BotModel(BaseModel):
             ),
             bedrock_knowledge_base=(
                 BedrockKnowledgeBaseModel.model_validate(
-                    bot_input.bedrock_knowledge_base.model_dump()
+                    # `knowledge_base_id` is managed by the embedding state machine. Never accept it from clients.
+                    bot_input.bedrock_knowledge_base.model_dump(
+                        exclude={"knowledge_base_id"}
+                    )
                 )
                 if bot_input.bedrock_knowledge_base
                 else None

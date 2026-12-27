@@ -79,6 +79,7 @@
     "enableBotStoreReplicas": false,
     "botStoreLanguage": "en",
     "globalAvailableModels": [],
+    "allowedExistingKnowledgeBaseIds": [],
     "tokenValidMinutes": 30,
     "alternateDomainName": "",
     "hostedZoneId": "",

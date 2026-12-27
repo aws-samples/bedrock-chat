@@ -220,6 +220,7 @@ npm ci
   - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: Tillatt IP-adresseområde.
   - `enableLambdaSnapStart`: Standard er true. Sett til false hvis du distribuerer til en [region som ikke støtter Lambda SnapStart for Python-funksjoner](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions).
   - `globalAvailableModels`: Standard er alle. Hvis angitt (liste over modell-ID-er), lar det deg globalt kontrollere hvilke modeller som vises i nedtrekksmenyene på tvers av chatter for alle brukere og under botopprettelse i Bedrock Chat-applikasjonen.
+  - `allowedExistingKnowledgeBaseIds`: Standard er ingen. ID-er for Knowledge Bases (i `bedrockRegion` i samme konto) som boter kan bruke som eksisterende Knowledge Base. Alle brukere som kan opprette boter, kan lese de oppførte Knowledge Bases. Se [Restricting existing Knowledge Bases](./migration/EXISTING_KNOWLEDGE_BASE_ALLOWLIST.md).
   - `logoPath`: Relativ sti under `frontend/public` som peker til bildet som vises øverst i applikasjonsskuffen.
 Følgende modell-ID-er støttes (sørg for at de også er aktivert i Bedrock-konsollen under Modelltilgang i distribusjonsregionen din):
 - **Claude-modeller:** `claude-v4-opus`, `claude-v4.1-opus`, `claude-v4-sonnet`, `claude-v3.5-sonnet`, `claude-v3.5-sonnet-v2`, `claude-v3.7-sonnet`, `claude-v3.5-haiku`, `claude-v3-haiku`, `claude-v3-opus`

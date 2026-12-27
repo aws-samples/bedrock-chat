@@ -220,6 +220,7 @@ npm ci
   - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges` : Plage d'adresses IP autorisées.
   - `enableLambdaSnapStart` : Par défaut à true. Mettre à false si le déploiement se fait dans une [région qui ne prend pas en charge Lambda SnapStart pour les fonctions Python](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions).
   - `globalAvailableModels` : Par défaut tous. Si défini (liste d'ID de modèles), permet de contrôler globalement quels modèles apparaissent dans les menus déroulants des chats pour tous les utilisateurs et lors de la création de bots dans l'application Bedrock Chat.
+  - `allowedExistingKnowledgeBaseIds` : Aucun par défaut. ID des Knowledge Bases (dans `bedrockRegion` du même compte) que les bots peuvent utiliser comme Knowledge Base existante. Tous les utilisateurs autorisés à créer des bots peuvent lire les Knowledge Bases listées. Voir [Restricting existing Knowledge Bases](./migration/EXISTING_KNOWLEDGE_BASE_ALLOWLIST.md).
   - `logoPath` : Chemin relatif sous `frontend/public` qui pointe vers l'image affichée en haut du tiroir de l'application.
 Les ID de modèles suivants sont pris en charge (assurez-vous qu'ils sont également activés dans la console Bedrock sous Model access dans votre région de déploiement) :
 - **Modèles Claude :** `claude-v4-opus`, `claude-v4.1-opus`, `claude-v4-sonnet`, `claude-v3.5-sonnet`, `claude-v3.5-sonnet-v2`, `claude-v3.7-sonnet`, `claude-v3.5-haiku`, `claude-v3-haiku`, `claude-v3-opus`

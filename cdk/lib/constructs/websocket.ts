@@ -5,6 +5,7 @@ import { WebSocketLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integra
 import { IFunction, Runtime, SnapStartConf } from "aws-cdk-lib/aws-lambda";
 import * as path from "path";
 import * as iam from "aws-cdk-lib/aws-iam";
+import * as ssm from "aws-cdk-lib/aws-ssm";
 import { CfnOutput, Duration, RemovalPolicy, Stack } from "aws-cdk-lib";
 import { Auth } from "./auth";
 import { ITable } from "aws-cdk-lib/aws-dynamodb";
@@ -14,6 +15,7 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import { excludeDockerImage } from "../constants/docker";
 import { PythonFunction } from "@aws-cdk/aws-lambda-python-alpha";
 import { Database } from "./database";
+import { sharedKnowledgeBasesStackArn } from "../utils/knowledge-base-access";
 
 export interface WebSocketProps {
   readonly database: Database;
@@ -25,6 +27,10 @@ export interface WebSocketProps {
   readonly enableBedrockGlobalInference: boolean;
   readonly enableBedrockCrossRegionInference: boolean;
   readonly enableLambdaSnapStart: boolean;
+  // `allowedExistingKnowledgeBaseIds` read at runtime. See BedrockChatStack.
+  readonly allowedExistingKnowledgeBaseIdsParameter: ssm.IStringParameter;
+  // Restricts reading Knowledge Bases. See createKnowledgeBaseAccessPolicy.
+  readonly knowledgeBaseAccessPolicy: iam.IManagedPolicy;
 }
 
 export class WebSocket extends Construct {
@@ -76,11 +82,23 @@ export class WebSocket extends Construct {
         resources: ["*"],
       })
     );
+    // Defense in depth: only Knowledge Bases created by Bedrock Chat or allowed explicitly can be read.
+    handlerRole.addManagedPolicy(props.knowledgeBaseAccessPolicy);
+    props.allowedExistingKnowledgeBaseIdsParameter.grantRead(handlerRole);
     handlerRole.addToPolicy(
       new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
         actions: ["cognito-idp:AdminListGroupsForUser"],
         resources: [props.auth.userPool.userPoolArn],
+      })
+    );
+    handlerRole.addToPolicy(
+      // Identify the shared Knowledge Bases to enforce the tenant filter on retrieval.
+      new iam.PolicyStatement({
+        actions: ["cloudformation:DescribeStacks"],
+        resources: [
+          sharedKnowledgeBasesStackArn(Stack.of(this), props.bedrockRegion),
+        ],
       })
     );
 
@@ -130,6 +148,8 @@ export class WebSocket extends Construct {
           props.enableBedrockGlobalInference.toString(),
         ENABLE_BEDROCK_CROSS_REGION_INFERENCE:
           props.enableBedrockCrossRegionInference.toString(),
+        ALLOWED_EXISTING_KNOWLEDGE_BASE_IDS_PARAMETER_NAME:
+          props.allowedExistingKnowledgeBaseIdsParameter.parameterName,
         USE_STRANDS: "true",
       },
       role: handlerRole,

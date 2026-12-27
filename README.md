@@ -245,6 +245,7 @@ npm ci
   - `allowedIpV4AddressRanges`, `allowedIpV6AddressRanges`: Allowed IP Address range.
   - `enableLambdaSnapStart`: Defaults to true. Set to false if deploying to a [region that doesn't support Lambda SnapStart for Python functions](https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html#snapstart-supported-regions).
   - `globalAvailableModels`: Defaults to all. If set (list of model IDs), allows to globally control which models appear in dropdown menus across chats for all users and during bot creation in the Bedrock Chat application.
+  - `allowedExistingKnowledgeBaseIds`: Defaults to none. IDs of Knowledge Bases (in `bedrockRegion` of the same account) that bots can refer to as an existing Knowledge Base. Every user who can create bots can read the listed Knowledge Bases. See [Restricting existing Knowledge Bases](./docs/migration/EXISTING_KNOWLEDGE_BASE_ALLOWLIST.md).
   - `logoPath`: Relative path under `frontend/public` that points to the image displayed at the top of the application drawer.
     The following model IDs are supported (please make sure that they are also enabled in the Bedrock console under Model access in your deployment region):
 
