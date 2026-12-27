@@ -96,6 +96,11 @@ const translation = {
         label: 'GPT-6 Astra',
         description: 'OpenAI GPT-6 Astra. Admite entrada de texto e imágenes.',
       },
+      'amazon-ergo-1.0': {
+        label: 'Amazon Ergo 1.0',
+        description:
+          'Modelo de razonamiento open-weights rápido y rentable para ingeniería de software y flujos agénticos con ventana de contexto de 1M tokens. Solo texto.',
+      },
     },
     agent: {
       label: 'Agente',
