@@ -227,12 +227,18 @@ def modify_owned_bot(
     # Use the existing knowledge base (KB) configuration if available, as it may have been set externally
     # by a Step Functions state machine for embedding processes e.g. data source id. If a new KB configuration is provided,
     # merge it with the existing one; otherwise, retain the current KB settings.
+    # File-only edits send knowledge_base_id: null. Do not let that clear the stored id.
     current_bot_kb = bot.bedrock_knowledge_base
     updated_kb: BedrockKnowledgeBaseModel | None = None
     if modify_input.bedrock_knowledge_base:
         updated_kb = (
             current_bot_kb.model_copy(
-                update=modify_input.bedrock_knowledge_base.model_dump()
+                update={
+                    key: value
+                    for key, value in modify_input.bedrock_knowledge_base.model_dump().items()
+                    if key not in ("knowledge_base_id", "data_source_ids")
+                    or value is not None
+                }
             )
             if current_bot_kb
             else BedrockKnowledgeBaseModel(

@@ -409,7 +409,12 @@ class BotModifyInput(BaseSchema):
         current_knowledge_base_hash = calc_knowledge_base_hash(
             current_bot_model.bedrock_knowledge_base
         )
-        return knowledge_base_hash != current_knowledge_base_hash
+        # File adds/deletes do not change the config hash, but shared ingestion
+        # still depends on FinalizeSharedKnowledgeBasesBuild.
+        return (
+            knowledge_base_hash != current_knowledge_base_hash
+            or self._has_update_files()
+        )
 
 
 class BotModifyOutput(BaseSchema):
