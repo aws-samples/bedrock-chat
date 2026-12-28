@@ -31,20 +31,17 @@ def delete_from_s3(user_id: str, bot_id: str):
     """Delete all files in S3 bucket for the specified `user_id` and `bot_id`."""
     prefix = f"{user_id}/{bot_id}/"
     try:
-        # List all objects with the specific prefix
-        objects_to_delete = s3_client.list_objects_v2(
-            Bucket=DOCUMENT_BUCKET, Prefix=prefix
-        )
-        if "Contents" in objects_to_delete:
-            # Prepare the list of objects to delete
-            delete_keys = [{"Key": obj["Key"]} for obj in objects_to_delete["Contents"]]
-            # Delete the objects
+        paginator = s3_client.get_paginator("list_objects_v2")
+        for page in paginator.paginate(Bucket=DOCUMENT_BUCKET, Prefix=prefix):
+            if "Contents" not in page:
+                print("No files found to delete in S3.")
+                return
+            # A page has at most 1,000 objects, the limit of delete_objects
+            delete_keys = [{"Key": obj["Key"]} for obj in page["Contents"]]
             s3_client.delete_objects(
                 Bucket=DOCUMENT_BUCKET, Delete={"Objects": delete_keys}
             )
-            print(f"Successfully deleted files from S3 for bot_id: {bot_id}")
-        else:
-            print("No files found to delete in S3.")
+        print(f"Successfully deleted files from S3 for bot_id: {bot_id}")
     except Exception as e:
         print(f"Error deleting files for bot_id: {bot_id}")
         print(e)
