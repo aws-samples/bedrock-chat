@@ -45,6 +45,8 @@ Currently provides a basic overview of chatbot and user usage, focusing on aggre
 
 - In user usages, users who have not used the system at all during the specified period will not be listed.
 
+- The cost shown is what was spent during the specified period. `TotalPrice` in the exported data is the running total of a conversation, so the example queries below return that total, not the cost of the period.
+
 > [!Important]
 > If you're using multiple environments (dev, prod, etc.), the Athena database name will include the environment prefix. Instead of `bedrockchatstack_usage_analysis`, the database name will be:
 >
