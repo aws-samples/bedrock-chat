@@ -130,9 +130,11 @@ async def run_athena_query(
         logger.debug(f"status: {status}")
         if status == "SUCCEEDED":
             break
-        elif status == "FAILED":
-            reason = query_execution["QueryExecution"]["Status"]["StateChangeReason"]
-            logger.error(f"query failed.")
+        elif status in ("FAILED", "CANCELLED"):
+            reason = query_execution["QueryExecution"]["Status"].get(
+                "StateChangeReason", f"Athena query {status}"
+            )
+            logger.error(f"query {status}.")
             raise Exception(reason)
         else:
             await asyncio.sleep(1)
