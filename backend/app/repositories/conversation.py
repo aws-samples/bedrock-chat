@@ -308,21 +308,35 @@ def update_feedback(
 ):
     logger.info(f"Updating feedback for conversation: {conversation_id}")
     table = get_conversation_table_client(user_id)
+    key = {"PK": user_id, "SK": compose_conv_id(user_id, conversation_id)}
+
+    # Check if the conversation has a large message map
+    item = table.get_item(
+        Key=key,
+        ProjectionExpression="IsLargeMessage, LargeMessagePath",
+    ).get("Item", {})
+
     conv = find_conversation_by_id(user_id, conversation_id)
-    message_map = conv.message_map
-    message_map[message_id].feedback = feedback
+    conv.message_map[message_id].feedback = feedback
+    message_map = json.dumps(
+        {k: v.model_dump(by_alias=True) for k, v in conv.message_map.items()}
+    )
+
+    if item.get("IsLargeMessage", False):
+        # The message map is read from S3, so the feedback has to be stored there.
+        # DynamoDB keeps only the `system` message, which does not change here.
+        s3_response = s3_client.put_object(
+            Bucket=LARGE_MESSAGE_BUCKET,
+            Key=item["LargeMessagePath"],
+            Body=message_map,
+        )
+        logger.info(f"Updated feedback response: {s3_response}")
+        return s3_response
 
     response = table.update_item(
-        Key={
-            "PK": user_id,
-            "SK": compose_conv_id(user_id, conversation_id),
-        },
+        Key=key,
         UpdateExpression="set MessageMap = :m",
-        ExpressionAttributeValues={
-            ":m": json.dumps(
-                {k: v.model_dump(by_alias=True) for k, v in message_map.items()}
-            )
-        },
+        ExpressionAttributeValues={":m": message_map},
         ConditionExpression="attribute_exists(PK) AND attribute_exists(SK)",
         ReturnValues="UPDATED_NEW",
     )
