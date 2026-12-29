@@ -135,6 +135,10 @@ const ConversationHistoryPage: React.FC = () => {
   useLayoutEffect(() => {
     if (editingConversationId && inputRef.current) {
       const listener = (e: KeyboardEvent) => {
+        // The IME owns Enter and Escape while composing (Safari reports the confirming Enter as keyCode 229)
+        if (e.isComposing || e.keyCode === 229) {
+          return;
+        }
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           onUpdateTitle(editingConversationId, tempTitle);
