@@ -132,6 +132,16 @@ class TestFinalizeSharedKnowledgeBasesBuild(unittest.TestCase):
                 None,
             )
 
+    def test_uses_stack_of_environment(self):
+        with patch.dict(
+            "os.environ",
+            {"SHARED_KNOWLEDGE_BASES_STACK_NAME": "dev-BrChatSharedKbStack"},
+        ):
+            self._run([], queued_bots=[])
+        self.cfn.describe_stacks.assert_called_once_with(
+            StackName="dev-BrChatSharedKbStack"
+        )
+
     def test_stale_bot_is_repointed_and_knowledge_base_fully_synced(self):
         # A bot still pointing at a KB that was replaced (old hash formula).
         stale = _bot("stale", _kb(search_type="semantic", knowledge_base_id="kb-old"))

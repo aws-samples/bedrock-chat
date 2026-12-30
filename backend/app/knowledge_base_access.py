@@ -9,7 +9,8 @@ existing Knowledge Base, even if they are listed by mistake:
 
 - The shared Knowledge Bases contain the documents of many bots and separate
   them only by the metadata filter on the `tenants` key. They are identified by
-  the outputs of `BrChatSharedKbStack`.
+  the outputs of the stack of shared Knowledge Bases of the environment
+  (`BrChatSharedKbStack` or `<envPrefix>-BrChatSharedKbStack`).
 - The dedicated Knowledge Bases contain the documents of their owners. They are
   identified by the tag `aws:cloudformation:stack-name`, which CloudFormation
   attaches automatically and users cannot change (shared ones also have it).
@@ -35,8 +36,8 @@ ALLOWED_EXISTING_KNOWLEDGE_BASE_IDS_PARAMETER_NAME = os.environ.get(
     "ALLOWED_EXISTING_KNOWLEDGE_BASE_IDS_PARAMETER_NAME"
 )
 
-# Note: stack naming rule is defined on cdk/bin/bedrock-shared-knowledge-bases.ts
-SHARED_KNOWLEDGE_BASES_STACK_NAME = "BrChatSharedKbStack"
+# Name of the stack of shared Knowledge Bases of the default environment.
+DEFAULT_SHARED_KNOWLEDGE_BASES_STACK_NAME = "BrChatSharedKbStack"
 # Note: output naming rule is defined on cdk/lib/bedrock-shared-knowledge-bases-stack.ts
 SHARED_KNOWLEDGE_BASE_ID_OUTPUT_PREFIX = "KnowledgeBaseId"
 
@@ -106,10 +107,26 @@ def get_allowed_existing_knowledge_base_ids() -> frozenset[str]:
     return ids
 
 
+def get_shared_knowledge_bases_stack_name() -> str:
+    """Return the name of the stack of shared Knowledge Bases of the environment.
+
+    The name is passed in `SHARED_KNOWLEDGE_BASES_STACK_NAME`.
+    Note: stack naming rule is defined on cdk/lib/utils/knowledge-base-access.ts (`sharedKnowledgeBasesStackName`)
+    Handlers deployed by earlier versions, such as published APIs, do not have the variable.
+    They belong to the default environment or have not been migrated, so use the name of the default environment.
+    """
+    return (
+        os.environ.get("SHARED_KNOWLEDGE_BASES_STACK_NAME")
+        or DEFAULT_SHARED_KNOWLEDGE_BASES_STACK_NAME
+    )
+
+
 def _fetch_shared_knowledge_base_ids() -> frozenset[str]:
     cfn = boto3.client("cloudformation", region_name=BEDROCK_REGION)
     try:
-        response = cfn.describe_stacks(StackName=SHARED_KNOWLEDGE_BASES_STACK_NAME)
+        response = cfn.describe_stacks(
+            StackName=get_shared_knowledge_bases_stack_name()
+        )
     except ClientError as e:
         error = e.response.get("Error", {})
         if error.get("Code") == "ValidationError" and "does not exist" in error.get(
@@ -132,7 +149,7 @@ def _fetch_shared_knowledge_base_ids() -> frozenset[str]:
 
 
 def get_shared_knowledge_base_ids() -> frozenset[str]:
-    """Return the IDs of the shared Knowledge Bases built by `BrChatSharedKbStack`.
+    """Return the IDs of the shared Knowledge Bases of the environment.
 
     Raises an exception if they cannot be determined, so that callers fail closed.
     """

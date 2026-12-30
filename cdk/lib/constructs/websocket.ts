@@ -15,9 +15,13 @@ import * as s3 from "aws-cdk-lib/aws-s3";
 import { excludeDockerImage } from "../constants/docker";
 import { PythonFunction } from "@aws-cdk/aws-lambda-python-alpha";
 import { Database } from "./database";
-import { sharedKnowledgeBasesStackArn } from "../utils/knowledge-base-access";
+import {
+  sharedKnowledgeBasesStackArn,
+  sharedKnowledgeBasesStackName,
+} from "../utils/knowledge-base-access";
 
 export interface WebSocketProps {
+  readonly envPrefix: string;
   readonly database: Database;
   readonly auth: Auth;
   readonly bedrockRegion: string;
@@ -97,7 +101,11 @@ export class WebSocket extends Construct {
       new iam.PolicyStatement({
         actions: ["cloudformation:DescribeStacks"],
         resources: [
-          sharedKnowledgeBasesStackArn(Stack.of(this), props.bedrockRegion),
+          sharedKnowledgeBasesStackArn(
+            Stack.of(this),
+            props.bedrockRegion,
+            props.envPrefix
+          ),
         ],
       })
     );
@@ -150,6 +158,9 @@ export class WebSocket extends Construct {
           props.enableBedrockCrossRegionInference.toString(),
         ALLOWED_EXISTING_KNOWLEDGE_BASE_IDS_PARAMETER_NAME:
           props.allowedExistingKnowledgeBaseIdsParameter.parameterName,
+        SHARED_KNOWLEDGE_BASES_STACK_NAME: sharedKnowledgeBasesStackName(
+          props.envPrefix
+        ),
         USE_STRANDS: "true",
       },
       role: handlerRole,

@@ -13,11 +13,15 @@ from botocore.exceptions import ClientError
 # Note: stack naming rule is defined on cdk/bin/bedrock-chat.ts,
 # and envPrefix is derived from envName on cdk/lib/utils/parameter-models.ts.
 BEDROCK_CHAT_STACK_NAME = "BedrockChatStack"
+# Note: stack naming rule is defined on cdk/lib/utils/knowledge-base-access.ts (`sharedKnowledgeBasesStackName`).
+SHARED_KNOWLEDGE_BASES_STACK_BASE_NAME = "BrChatSharedKbStack"
 
 
 @dataclass
 class Deployment:
     stack_name: str
+    # Stack of the shared Knowledge Bases of the environment, in `bedrock_region`.
+    shared_knowledge_bases_stack_name: str
     stack_region: str
     bot_table_name: str
     bedrock_region: str
@@ -38,13 +42,17 @@ def add_deployment_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def compose_stack_name(env_name: str) -> str:
+def _compose_env_stack_name(env_name: str, base_name: str) -> str:
     env_prefix = "" if env_name == "default" else env_name
-    return (
-        f"{env_prefix}-{BEDROCK_CHAT_STACK_NAME}"
-        if env_prefix
-        else BEDROCK_CHAT_STACK_NAME
-    )
+    return f"{env_prefix}-{base_name}" if env_prefix else base_name
+
+
+def compose_stack_name(env_name: str) -> str:
+    return _compose_env_stack_name(env_name, BEDROCK_CHAT_STACK_NAME)
+
+
+def compose_shared_knowledge_bases_stack_name(env_name: str) -> str:
+    return _compose_env_stack_name(env_name, SHARED_KNOWLEDGE_BASES_STACK_BASE_NAME)
 
 
 def resolve_deployment(args: argparse.Namespace) -> Deployment:
@@ -81,6 +89,9 @@ def resolve_deployment(args: argparse.Namespace) -> Deployment:
 
     deployment = Deployment(
         stack_name=stack_name,
+        shared_knowledge_bases_stack_name=compose_shared_knowledge_bases_stack_name(
+            args.env_name
+        ),
         stack_region=stack_region,
         bot_table_name=outputs["BotTableNameV3"],
         bedrock_region=bedrock_region,

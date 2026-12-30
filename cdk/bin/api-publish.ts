@@ -77,6 +77,7 @@ new ApiPublishmentStack(app, `ApiPublishmentStack${params.publishedApiId}`, {
   allowedExistingKnowledgeBaseIdsParameterName:
     allowedExistingKnowledgeBaseIdsParameterName,
   knowledgeBaseAccessPolicyArn: knowledgeBaseAccessPolicyArn,
+  envPrefix: params.envPrefix,
   corsOptions: {
     allowOrigins: publishedApiAllowedOrigins,
     allowMethods: apigateway.Cors.ALL_METHODS,
