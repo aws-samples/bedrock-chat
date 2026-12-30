@@ -187,7 +187,10 @@ export class Embedding extends Construct {
           }
         ),
         memorySize: 512,
-        timeout: Duration.minutes(1),
+        // Re-pointing stale bots scans the bot table and updates every shared bot after
+        // the shared Knowledge Bases are replaced. If the handler timed out, the entire
+        // synchronization of the new Knowledge Bases would never be scheduled.
+        timeout: Duration.minutes(15),
         role: handlerRole,
         environment: {
           ACCOUNT: Stack.of(this).account,
