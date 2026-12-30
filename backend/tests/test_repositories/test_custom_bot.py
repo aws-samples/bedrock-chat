@@ -436,6 +436,135 @@ class TestCustomBotRepository(unittest.TestCase):
 
         delete_bot_by_id("user1", "1")
 
+    def _update_bot_knowledge_base(
+        self,
+        bot_id: str,
+        knowledge: KnowledgeModel,
+        bedrock_knowledge_base: BedrockKnowledgeBaseModel,
+    ):
+        update_bot(
+            "user1",
+            bot_id,
+            title="Updated Title",
+            description="",
+            instruction="",
+            generation_params=GenerationParamsModel(
+                max_tokens=2000,
+                top_k=250,
+                top_p=0.999,
+                temperature=0.6,
+                stop_sequences=[],
+                reasoning_params=ReasoningParamsModel(budget_tokens=1024),
+            ),
+            agent=AgentModel(tools=[]),
+            knowledge=knowledge,
+            prompt_caching_enabled=False,
+            sync_status="QUEUED",
+            sync_status_reason="",
+            display_retrieved_chunks=True,
+            conversation_quick_starters=[],
+            bedrock_knowledge_base=bedrock_knowledge_base,
+            active_models=ActiveModelsModel(),
+        )
+
+    @staticmethod
+    def _shared_knowledge_base(
+        search_type: str = "hybrid",
+        knowledge_base_id: str | None = None,
+        data_source_ids: list[str] | None = None,
+    ) -> BedrockKnowledgeBaseModel:
+        return BedrockKnowledgeBaseModel(
+            type="shared",
+            embeddings_model="titan_v2",
+            open_search=OpenSearchParamsModel(analyzer=None),
+            search_params=SearchParamsModelKB(
+                max_results=20,
+                search_type=search_type,  # type: ignore[arg-type]
+            ),
+            chunking_configuration=None,
+            knowledge_base_id=knowledge_base_id,
+            data_source_ids=data_source_ids,
+        )
+
+    def test_update_bot_keeps_knowledge_base_ids(self):
+        # The embedding state machine writes the IDs after the bot was read for the update.
+        knowledge = KnowledgeModel(
+            source_urls=[], sitemap_urls=[], filenames=["a.txt"], s3_urls=[]
+        )
+        store_bot(
+            create_test_private_bot(
+                "kb-keep",
+                False,
+                "user1",
+                knowledge=knowledge,
+                bedrock_knowledge_base=self._shared_knowledge_base(),
+            )
+        )
+        update_knowledge_base_id("user1", "kb-keep", "kb1", ["ds1"])
+        self._update_bot_knowledge_base(
+            "kb-keep", knowledge, self._shared_knowledge_base(search_type="semantic")
+        )
+
+        bot = find_bot_by_id("kb-keep")
+        self.assertEqual(bot.title, "Updated Title")
+        self.assertEqual(
+            bot.bedrock_knowledge_base.search_params.search_type, "semantic"
+        )
+        self.assertEqual(bot.bedrock_knowledge_base.knowledge_base_id, "kb1")
+        self.assertEqual(bot.bedrock_knowledge_base.data_source_ids, ["ds1"])
+        delete_bot_by_id("user1", "kb-keep")
+
+    def test_update_bot_adds_knowledge_base(self):
+        store_bot(create_test_private_bot("kb-add", False, "user1"))
+        self._update_bot_knowledge_base(
+            "kb-add",
+            KnowledgeModel(
+                source_urls=[], sitemap_urls=[], filenames=["a.txt"], s3_urls=[]
+            ),
+            self._shared_knowledge_base(),
+        )
+
+        bot = find_bot_by_id("kb-add")
+        self.assertEqual(bot.bedrock_knowledge_base.type, "shared")
+        self.assertIsNone(bot.bedrock_knowledge_base.knowledge_base_id)
+        delete_bot_by_id("user1", "kb-add")
+
+    def test_update_bot_clears_knowledge_base_id_if_not_needed(self):
+        store_bot(
+            create_test_private_bot(
+                "kb-clear",
+                False,
+                "user1",
+                knowledge=KnowledgeModel(
+                    source_urls=[], sitemap_urls=[], filenames=["a.txt"], s3_urls=[]
+                ),
+                bedrock_knowledge_base=self._shared_knowledge_base(),
+            )
+        )
+        update_knowledge_base_id("user1", "kb-clear", "kb1", ["ds1"])
+        self._update_bot_knowledge_base(
+            "kb-clear",
+            KnowledgeModel(source_urls=[], sitemap_urls=[], filenames=[], s3_urls=[]),
+            self._shared_knowledge_base(
+                knowledge_base_id="kb1", data_source_ids=["ds1"]
+            ),
+        )
+
+        bot = find_bot_by_id("kb-clear")
+        self.assertIsNone(bot.bedrock_knowledge_base.type)
+        self.assertIsNone(bot.bedrock_knowledge_base.knowledge_base_id)
+        delete_bot_by_id("user1", "kb-clear")
+
+    def test_update_bot_not_found(self):
+        with self.assertRaises(RecordNotFoundError):
+            self._update_bot_knowledge_base(
+                "kb-missing",
+                KnowledgeModel(
+                    source_urls=[], sitemap_urls=[], filenames=["a.txt"], s3_urls=[]
+                ),
+                self._shared_knowledge_base(),
+            )
+
     def test_update_bot_stats(self):
         # Note: default count is 0
         bot = create_test_private_bot("1", False, "user1")

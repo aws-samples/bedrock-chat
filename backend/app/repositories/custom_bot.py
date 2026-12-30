@@ -32,6 +32,9 @@ from botocore.exceptions import ClientError
 logger = logging.getLogger(__name__)
 logger.setLevel("INFO")
 
+# Attributes of `BedrockKnowledgeBase` written only by the embedding state machine.
+KNOWLEDGE_BASE_IDS_MANAGED_BY_STATE_MACHINE = {"knowledge_base_id", "data_source_ids"}
+
 
 class BotNotFoundException(Exception):
     """Exception raised when a bot is not found."""
@@ -122,20 +125,20 @@ def update_bot(
     table = get_bot_table_client()
     logger.info(f"Updating bot: {bot_id}")
 
-    update_expression = (
-        "SET Title = :title, "
-        "Description = :description, "
-        "Instruction = :instruction, "
-        "AgentData = :agent_data, "
-        "Knowledge = :knowledge, "
-        "PromptCachingEnabled = :prompt_caching_enabled, "
-        "SyncStatus = :sync_status, "
-        "SyncStatusReason = :sync_status_reason, "
-        "GenerationParams = :generation_params, "
-        "DisplayRetrievedChunks = :display_retrieved_chunks, "
-        "ConversationQuickStarters = :conversation_quick_starters, "
-        "ActiveModels = :active_models"
-    )
+    set_clauses = [
+        "Title = :title",
+        "Description = :description",
+        "Instruction = :instruction",
+        "AgentData = :agent_data",
+        "Knowledge = :knowledge",
+        "PromptCachingEnabled = :prompt_caching_enabled",
+        "SyncStatus = :sync_status",
+        "SyncStatusReason = :sync_status_reason",
+        "GenerationParams = :generation_params",
+        "DisplayRetrievedChunks = :display_retrieved_chunks",
+        "ConversationQuickStarters = :conversation_quick_starters",
+        "ActiveModels = :active_models",
+    ]
 
     expression_attribute_values = {
         ":title": title,
@@ -153,7 +156,46 @@ def update_bot(
         ],
         ":active_models": active_models.model_dump(),  # type: ignore[attr-defined]
     }
-    if bedrock_knowledge_base:
+
+    if bedrock_guardrails:
+        if not bedrock_guardrails.is_guardrail_enabled:
+            # Clear Guardrail ARN if the Guardrail is not needed.
+            bedrock_guardrails.guardrail_arn = ""
+            bedrock_guardrails.guardrail_version = ""
+
+        set_clauses.append("GuardrailsParams = :bedrock_guardrails")
+        expression_attribute_values[":bedrock_guardrails"] = (
+            bedrock_guardrails.model_dump()
+        )
+
+    def _update_item(
+        knowledge_base_clauses: list[str] | None = None,
+        knowledge_base_names: dict[str, str] | None = None,
+        knowledge_base_values: dict | None = None,
+        knowledge_base_condition: str = "",
+    ):
+        return table.update_item(
+            Key={"PK": owner_user_id, "SK": compose_sk(bot_id, "bot")},
+            UpdateExpression="SET "
+            + ", ".join(set_clauses + (knowledge_base_clauses or [])),
+            **(
+                {"ExpressionAttributeNames": knowledge_base_names}
+                if knowledge_base_names
+                else {}
+            ),
+            ExpressionAttributeValues={
+                **expression_attribute_values,
+                **(knowledge_base_values or {}),
+            },
+            ReturnValues="ALL_NEW",
+            ConditionExpression="attribute_exists(PK) AND attribute_exists(SK)"
+            + knowledge_base_condition,
+        )
+
+    try:
+        if not bedrock_knowledge_base:
+            return _update_item()
+
         if bedrock_knowledge_base.exist_knowledge_base_id is not None or (
             len(knowledge.source_urls) == 0
             and len(knowledge.sitemap_urls) == 0
@@ -163,42 +205,52 @@ def update_bot(
             # Clear Knowledge Base ID if the Knowledge Base is not needed.
             bedrock_knowledge_base.type = None
             bedrock_knowledge_base.knowledge_base_id = None
+            return _update_item(
+                ["BedrockKnowledgeBase = :bedrock_knowledge_base"],
+                knowledge_base_values={
+                    ":bedrock_knowledge_base": bedrock_knowledge_base.model_dump()
+                },
+            )
 
-        elif bedrock_knowledge_base.type is None:
+        if bedrock_knowledge_base.type is None:
             # Otherwise, if the type of Knowledge Base is omitted, it will default to `dedicated`.
             bedrock_knowledge_base.type = "dedicated"
 
-        update_expression += ", BedrockKnowledgeBase = :bedrock_knowledge_base"
-        expression_attribute_values[":bedrock_knowledge_base"] = (
-            bedrock_knowledge_base.model_dump()
+        # Keep `knowledge_base_id` and `data_source_ids` stored on the bot. They are managed by the
+        # embedding state machine (`update_knowledge_base_id`), and the values passed here were read
+        # before this update, possibly through an eventually consistent index.
+        # So update the other attributes of the map one by one, which requires the map to exist.
+        settings = bedrock_knowledge_base.model_dump(
+            exclude=KNOWLEDGE_BASE_IDS_MANAGED_BY_STATE_MACHINE
+        )
+        try:
+            return _update_item(
+                [f"BedrockKnowledgeBase.#kb{i} = :kb{i}" for i in range(len(settings))],
+                {f"#kb{i}": name for i, name in enumerate(settings)},
+                {
+                    **{f":kb{i}": value for i, value in enumerate(settings.values())},
+                    ":map_type": "M",
+                },
+                " AND attribute_type(BedrockKnowledgeBase, :map_type)",
+            )
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise e
+
+        # The bot has no Knowledge Base yet, so there are no IDs to keep.
+        return _update_item(
+            ["BedrockKnowledgeBase = :bedrock_knowledge_base"],
+            knowledge_base_values={
+                ":bedrock_knowledge_base": bedrock_knowledge_base.model_dump()
+            },
+            knowledge_base_condition=" AND attribute_not_exists(BedrockKnowledgeBase)",
         )
 
-    if bedrock_guardrails:
-        if not bedrock_guardrails.is_guardrail_enabled:
-            # Clear Guardrail ARN if the Guardrail is not needed.
-            bedrock_guardrails.guardrail_arn = ""
-            bedrock_guardrails.guardrail_version = ""
-
-        update_expression += ", GuardrailsParams = :bedrock_guardrails"
-        expression_attribute_values[":bedrock_guardrails"] = (
-            bedrock_guardrails.model_dump()
-        )
-
-    try:
-        response = table.update_item(
-            Key={"PK": owner_user_id, "SK": compose_sk(bot_id, "bot")},
-            UpdateExpression=update_expression,
-            ExpressionAttributeValues=expression_attribute_values,
-            ReturnValues="ALL_NEW",
-            ConditionExpression="attribute_exists(PK) AND attribute_exists(SK)",
-        )
     except ClientError as e:
         if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
             raise RecordNotFoundError(f"Bot with id {bot_id} not found")
         else:
             raise e
-
-    return response
 
 
 def store_alias(user_id: str, alias: BotAliasModel):
