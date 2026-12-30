@@ -1,10 +1,9 @@
 from typing import TypedDict, NotRequired
-from boto3.dynamodb.conditions import Attr
 
 from app.repositories.custom_bot import (
     find_bot_by_id,
     find_queued_bots,
-    get_bot_table_client,
+    find_shared_knowledge_base_bots,
 )
 from app.repositories.models.custom_bot import BotModel
 from app.repositories.models.custom_bot_kb import (
@@ -165,31 +164,14 @@ class SharedKnowledgeBase(TypedDict):
 
 
 def find_shared_knowledge_bases() -> list[SharedKnowledgeBase]:
-    bot_table = get_bot_table_client()
-    scan_params = {
-        "FilterExpression": Attr("BedrockKnowledgeBase.type").eq("shared"),
-    }
-
     knowledge_bases: dict[str, SharedKnowledgeBase] = {}
-    while True:
-        response = bot_table.scan(**scan_params)
-        items = response["Items"]
-        for item in items:
-            bot = BotModel.from_dynamo_item(item)
-            if bot.bedrock_knowledge_base is not None:
-                knowledge_base_hash = calc_knowledge_base_hash(
-                    bot.bedrock_knowledge_base
-                )
-                if knowledge_base_hash not in knowledge_bases:
-                    knowledge_bases[knowledge_base_hash] = {
-                        "knowledge_base_hash": knowledge_base_hash,
-                        "knowledge_base": bot.bedrock_knowledge_base,
-                    }
-
-        last_evaluated_key = response.get("LastEvaluatedKey")
-        if last_evaluated_key is None:
-            break
-
-        scan_params["ExclusiveStartKey"] = last_evaluated_key
+    for bot in find_shared_knowledge_base_bots():
+        if bot.bedrock_knowledge_base is not None:
+            knowledge_base_hash = calc_knowledge_base_hash(bot.bedrock_knowledge_base)
+            if knowledge_base_hash not in knowledge_bases:
+                knowledge_bases[knowledge_base_hash] = {
+                    "knowledge_base_hash": knowledge_base_hash,
+                    "knowledge_base": bot.bedrock_knowledge_base,
+                }
 
     return list(knowledge_bases.values())
