@@ -32,8 +32,10 @@ from botocore.exceptions import ClientError
 logger = logging.getLogger(__name__)
 logger.setLevel("INFO")
 
-# Attributes of `BedrockKnowledgeBase` written only by the embedding state machine.
+# Attributes written only by the embedding state machine (`update_knowledge_base_id`, `update_guardrails_params`).
+# They must not be taken from clients, nor overwritten with values read before an update.
 KNOWLEDGE_BASE_IDS_MANAGED_BY_STATE_MACHINE = {"knowledge_base_id", "data_source_ids"}
+GUARDRAIL_IDS_MANAGED_BY_STATE_MACHINE = {"guardrail_arn", "guardrail_version"}
 
 
 class BotNotFoundException(Exception):
@@ -157,45 +159,11 @@ def update_bot(
         ":active_models": active_models.model_dump(),  # type: ignore[attr-defined]
     }
 
-    if bedrock_guardrails:
-        if not bedrock_guardrails.is_guardrail_enabled:
-            # Clear Guardrail ARN if the Guardrail is not needed.
-            bedrock_guardrails.guardrail_arn = ""
-            bedrock_guardrails.guardrail_version = ""
+    # Maps whose attributes managed by the embedding state machine are kept:
+    # attribute name -> (new value, names of the attributes to keep).
+    maps_to_merge: dict[str, tuple[dict, set[str]]] = {}
 
-        set_clauses.append("GuardrailsParams = :bedrock_guardrails")
-        expression_attribute_values[":bedrock_guardrails"] = (
-            bedrock_guardrails.model_dump()
-        )
-
-    def _update_item(
-        knowledge_base_clauses: list[str] | None = None,
-        knowledge_base_names: dict[str, str] | None = None,
-        knowledge_base_values: dict | None = None,
-        knowledge_base_condition: str = "",
-    ):
-        return table.update_item(
-            Key={"PK": owner_user_id, "SK": compose_sk(bot_id, "bot")},
-            UpdateExpression="SET "
-            + ", ".join(set_clauses + (knowledge_base_clauses or [])),
-            **(
-                {"ExpressionAttributeNames": knowledge_base_names}
-                if knowledge_base_names
-                else {}
-            ),
-            ExpressionAttributeValues={
-                **expression_attribute_values,
-                **(knowledge_base_values or {}),
-            },
-            ReturnValues="ALL_NEW",
-            ConditionExpression="attribute_exists(PK) AND attribute_exists(SK)"
-            + knowledge_base_condition,
-        )
-
-    try:
-        if not bedrock_knowledge_base:
-            return _update_item()
-
+    if bedrock_knowledge_base:
         if bedrock_knowledge_base.exist_knowledge_base_id is not None or (
             len(knowledge.source_urls) == 0
             and len(knowledge.sitemap_urls) == 0
@@ -205,52 +173,94 @@ def update_bot(
             # Clear Knowledge Base ID if the Knowledge Base is not needed.
             bedrock_knowledge_base.type = None
             bedrock_knowledge_base.knowledge_base_id = None
-            return _update_item(
-                ["BedrockKnowledgeBase = :bedrock_knowledge_base"],
-                knowledge_base_values={
-                    ":bedrock_knowledge_base": bedrock_knowledge_base.model_dump()
-                },
+            set_clauses.append("BedrockKnowledgeBase = :bedrock_knowledge_base")
+            expression_attribute_values[":bedrock_knowledge_base"] = (
+                bedrock_knowledge_base.model_dump()
             )
 
-        if bedrock_knowledge_base.type is None:
-            # Otherwise, if the type of Knowledge Base is omitted, it will default to `dedicated`.
-            bedrock_knowledge_base.type = "dedicated"
+        else:
+            if bedrock_knowledge_base.type is None:
+                # Otherwise, if the type of Knowledge Base is omitted, it will default to `dedicated`.
+                bedrock_knowledge_base.type = "dedicated"
 
-        # Keep `knowledge_base_id` and `data_source_ids` stored on the bot. They are managed by the
-        # embedding state machine (`update_knowledge_base_id`), and the values passed here were read
-        # before this update, possibly through an eventually consistent index.
-        # So update the other attributes of the map one by one, which requires the map to exist.
-        settings = bedrock_knowledge_base.model_dump(
-            exclude=KNOWLEDGE_BASE_IDS_MANAGED_BY_STATE_MACHINE
-        )
+            maps_to_merge["BedrockKnowledgeBase"] = (
+                bedrock_knowledge_base.model_dump(),
+                KNOWLEDGE_BASE_IDS_MANAGED_BY_STATE_MACHINE,
+            )
+
+    if bedrock_guardrails:
+        if not bedrock_guardrails.is_guardrail_enabled:
+            # Clear Guardrail ARN if the Guardrail is not needed.
+            bedrock_guardrails.guardrail_arn = ""
+            bedrock_guardrails.guardrail_version = ""
+            set_clauses.append("GuardrailsParams = :bedrock_guardrails")
+            expression_attribute_values[":bedrock_guardrails"] = (
+                bedrock_guardrails.model_dump()
+            )
+
+        else:
+            maps_to_merge["GuardrailsParams"] = (
+                bedrock_guardrails.model_dump(),
+                GUARDRAIL_IDS_MANAGED_BY_STATE_MACHINE,
+            )
+
+    # The values passed for the managed attributes were read before this update, possibly through
+    # an eventually consistent index, so keep the stored ones. If the map exists, update its other
+    # attributes one by one. Otherwise, there is nothing to keep, so write the whole map.
+    # Assume that the maps exist, and correct it from the stored item if the condition fails.
+    map_exists = {name: True for name in maps_to_merge}
+    for _ in range(3):
+        clauses = list(set_clauses)
+        names: dict[str, str] = {}
+        values = dict(expression_attribute_values)
+        condition = "attribute_exists(PK) AND attribute_exists(SK)"
+        for i, (name, (value, kept)) in enumerate(maps_to_merge.items()):
+            names[f"#m{i}"] = name
+            values[":map_type"] = "M"
+            if map_exists[name]:
+                condition += f" AND attribute_type(#m{i}, :map_type)"
+                for j, (key, item) in enumerate(
+                    (key, item) for key, item in value.items() if key not in kept
+                ):
+                    clauses.append(f"#m{i}.#m{i}_{j} = :m{i}_{j}")
+                    names[f"#m{i}_{j}"] = key
+                    values[f":m{i}_{j}"] = item
+
+            else:
+                # The attribute does not exist, or is not a map (e.g. NULL).
+                condition += f" AND NOT attribute_type(#m{i}, :map_type)"
+                clauses.append(f"#m{i} = :m{i}")
+                values[f":m{i}"] = {
+                    key: (
+                        ("" if key in GUARDRAIL_IDS_MANAGED_BY_STATE_MACHINE else None)
+                        if key in kept
+                        else item
+                    )
+                    for key, item in value.items()
+                }
+
         try:
-            return _update_item(
-                [f"BedrockKnowledgeBase.#kb{i} = :kb{i}" for i in range(len(settings))],
-                {f"#kb{i}": name for i, name in enumerate(settings)},
-                {
-                    **{f":kb{i}": value for i, value in enumerate(settings.values())},
-                    ":map_type": "M",
-                },
-                " AND attribute_type(BedrockKnowledgeBase, :map_type)",
+            return table.update_item(
+                Key={"PK": owner_user_id, "SK": compose_sk(bot_id, "bot")},
+                UpdateExpression="SET " + ", ".join(clauses),
+                **({"ExpressionAttributeNames": names} if names else {}),
+                ExpressionAttributeValues=values,
+                ConditionExpression=condition,
+                ReturnValues="ALL_NEW",
+                ReturnValuesOnConditionCheckFailure="ALL_OLD",
             )
         except ClientError as e:
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise e
 
-        # The bot has no Knowledge Base yet, so there are no IDs to keep.
-        return _update_item(
-            ["BedrockKnowledgeBase = :bedrock_knowledge_base"],
-            knowledge_base_values={
-                ":bedrock_knowledge_base": bedrock_knowledge_base.model_dump()
-            },
-            knowledge_base_condition=" AND attribute_not_exists(BedrockKnowledgeBase)",
-        )
+            stored: dict[str, dict] | None = e.response.get("Item")  # type: ignore[assignment]
+            if stored is None:
+                raise RecordNotFoundError(f"Bot with id {bot_id} not found")
 
-    except ClientError as e:
-        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
-            raise RecordNotFoundError(f"Bot with id {bot_id} not found")
-        else:
-            raise e
+            # The item is returned in the low-level format, e.g. {"BedrockKnowledgeBase": {"M": {...}}}.
+            map_exists = {name: "M" in stored.get(name, {}) for name in maps_to_merge}
+
+    raise RuntimeError(f"Bot {bot_id} was modified concurrently. Try again.")
 
 
 def store_alias(user_id: str, alias: BotAliasModel):
