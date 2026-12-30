@@ -20,6 +20,7 @@ from app.routes.schemas.bot_kb import (
     DefaultParams,
     OpenSearchParams,
     SearchParams,
+    WebCrawlingFilters,
 )
 from app.usecases import bot as bot_usecase
 from tests.test_repositories.utils.bot_factory import create_test_private_bot
@@ -269,6 +270,37 @@ class TestModifyOwnedBot(unittest.TestCase):
             "bedrock_knowledge_base"
         ]
         self.assertEqual(updated_kb.knowledge_base_id, DEDICATED_KB_ID)
+
+
+class TestIsEmbeddingRequired(unittest.TestCase):
+    """Settings excluded from the Knowledge Base hash must still be detected where they matter."""
+
+    def _kb_input(self, **update) -> BedrockKnowledgeBaseInput:
+        # Same settings as `_existing_bot()`.
+        return _kb_input().model_copy(update={"chunking_configuration": None, **update})
+
+    def test_unchanged_settings_do_not_require_embedding(self):
+        self.assertFalse(
+            _modify_input(self._kb_input()).is_embedding_required(_existing_bot())
+        )
+
+    def test_search_params_do_not_require_embedding(self):
+        kb_input = self._kb_input(
+            search_params=SearchParams(max_results=10, search_type="semantic")
+        )
+        self.assertFalse(_modify_input(kb_input).is_embedding_required(_existing_bot()))
+
+    def test_web_crawling_scope_requires_embedding(self):
+        kb_input = self._kb_input(web_crawling_scope="HOST_ONLY")
+        self.assertTrue(_modify_input(kb_input).is_embedding_required(_existing_bot()))
+
+    def test_web_crawling_filters_require_embedding(self):
+        kb_input = self._kb_input(
+            web_crawling_filters=WebCrawlingFilters(
+                exclude_patterns=[".*\\.pdf"], include_patterns=[]
+            )
+        )
+        self.assertTrue(_modify_input(kb_input).is_embedding_required(_existing_bot()))
 
 
 if __name__ == "__main__":

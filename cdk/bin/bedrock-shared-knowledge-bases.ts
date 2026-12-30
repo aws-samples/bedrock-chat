@@ -11,6 +11,7 @@ import { BedrockFoundationModel } from "@cdklabs/generative-ai-cdk-constructs/li
 import { ChunkingStrategy } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/bedrock/data-sources/chunking";
 import { Analyzer } from "@cdklabs/generative-ai-cdk-constructs/lib/cdk-lib/opensearch-vectorindex";
 import { resolveBedrockSharedKnowledgeBasesParameters } from "../lib/utils/parameter-models";
+import { sharedKnowledgeBasesStackName } from "../lib/utils/knowledge-base-access";
 
 const app = new cdk.App();
 
@@ -136,8 +137,8 @@ const knowledgeBases = sharedKnowledgeBasesJson.map((sharedKnowledgeBase: any) =
   };
 });
 
-// Create the stack
-new BedrockSharedKnowledgeBasesStack(app, "BrChatSharedKbStack", {
+// Create the stack. Each environment has its own stack.
+new BedrockSharedKnowledgeBasesStack(app, sharedKnowledgeBasesStackName(baseConfig.envPrefix), {
   // Environment configuration
   env: {
     region: baseConfig.bedrockRegion,

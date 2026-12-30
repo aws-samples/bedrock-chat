@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - 各環境のメインスタックには環境名がプレフィックスとして付けられます（例：`dev-BedrockChatStack`、`prod-BedrockChatStack`）
    - ただし、カスタムボットスタック（`BrChatKbStack*`）とAPIパブリッシングスタック（`ApiPublishmentStack*`）は実行時に動的に作成されるため、環境プレフィックスは付けられません
+   - 共有 Knowledge Base のスタックにも環境プレフィックスが付けられます（例：`dev-BrChatSharedKbStack`）。`default` 環境は `BrChatSharedKbStack` を使います。以前のバージョンから環境をアップデートする場合は、[共有 Knowledge Base の作り直し](./migration/SHARED_KNOWLEDGE_BASE_REBUILD_ja-JP.md)を参照してください
 
 2. **リソースの命名**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - 各環境のメインスタックには環境名がプレフィックスとして付加されます（例：`dev-BedrockChatStack`、`prod-BedrockChatStack`）
    - ただし、カスタムボットスタック（`BrChatKbStack*`）とAPIパブリッシュスタック（`ApiPublishmentStack*`）は実行時に動的に作成されるため、環境プレフィックスは付加されません
+   - 共有 Knowledge Base のスタックにも環境プレフィックスが付けられます（例：`dev-BrChatSharedKbStack`）。`default` 環境は `BrChatSharedKbStack` を使います。以前のバージョンから環境をアップデートする場合は、[共有 Knowledge Base の作り直し](./migration/SHARED_KNOWLEDGE_BASE_REBUILD_ja-JP.md)を参照してください
 
 2. **リソースの命名**：
 

@@ -14,6 +14,7 @@ from app.repositories.models.custom_bot_kb import (
     FixedSizeParamsModel,
     OpenSearchParamsModel,
     SearchParamsModel,
+    WebCrawlingFiltersModel,
     calc_knowledge_base_hash,
 )
 from embedding_statemachine.bedrock_knowledge_base import (
@@ -67,6 +68,23 @@ class TestCalcKnowledgeBaseHash(unittest.TestCase):
             calc_knowledge_base_hash(_kb(embeddings_model="cohere_multilingual_v3")),
         )
 
+    def test_web_crawling_settings_do_not_change_hash(self):
+        # Shared Knowledge Bases have no web crawler data source.
+        base = calc_knowledge_base_hash(_kb())
+        self.assertEqual(
+            base,
+            calc_knowledge_base_hash(
+                _kb().model_copy(
+                    update={
+                        "web_crawling_scope": "HOST_ONLY",
+                        "web_crawling_filters": WebCrawlingFiltersModel(
+                            exclude_patterns=[".*\\.pdf"], include_patterns=[]
+                        ),
+                    }
+                )
+            ),
+        )
+
     def test_ids_do_not_change_hash(self):
         self.assertEqual(
             calc_knowledge_base_hash(_kb()),
@@ -113,6 +131,16 @@ class TestFinalizeSharedKnowledgeBasesBuild(unittest.TestCase):
                 },
                 None,
             )
+
+    def test_uses_stack_of_environment(self):
+        with patch.dict(
+            "os.environ",
+            {"SHARED_KNOWLEDGE_BASES_STACK_NAME": "dev-BrChatSharedKbStack"},
+        ):
+            self._run([], queued_bots=[])
+        self.cfn.describe_stacks.assert_called_once_with(
+            StackName="dev-BrChatSharedKbStack"
+        )
 
     def test_stale_bot_is_repointed_and_knowledge_base_fully_synced(self):
         # A bot still pointing at a KB that was replaced (old hash formula).

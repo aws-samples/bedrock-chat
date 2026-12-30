@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - Hovedstackene for hvert miljø vil ha prefiks med miljønavnet (f.eks. `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Imidlertid får ikke egendefinerte bot-stacker (`BrChatKbStack*`) og API-publiseringsstacker (`ApiPublishmentStack*`) miljøprefikser da de opprettes dynamisk under kjøring
+   - Stacken for delte Knowledge Bases får også miljøprefiks (f.eks. `dev-BrChatSharedKbStack`). Miljøet `default` bruker `BrChatSharedKbStack`. Hvis du oppdaterer et miljø fra en tidligere versjon, se [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Ressursnavngivning**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - Hovedstackene for hvert miljø vil ha prefiks med miljønavnet (f.eks. `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Imidlertid får ikke egendefinerte bot-stacks (`BrChatKbStack*`) og API-publiseringsstacks (`ApiPublishmentStack*`) miljøprefikser da de opprettes dynamisk under kjøring
+   - Stacken for delte Knowledge Bases får også miljøprefiks (f.eks. `dev-BrChatSharedKbStack`). Miljøet `default` bruker `BrChatSharedKbStack`. Hvis du oppdaterer et miljø fra en tidligere versjon, se [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Ressursnavngivning**:
 

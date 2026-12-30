@@ -3,6 +3,7 @@ import os
 from typing import TypedDict
 
 import boto3
+from app.knowledge_base_access import get_shared_knowledge_bases_stack_name
 from app.repositories.common import RecordNotFoundError
 from app.repositories.custom_bot import (
     find_shared_knowledge_base_bots,
@@ -47,13 +48,11 @@ class DataSource(TypedDict):
 
 
 def handler(event, context):
-    """Obtain the ID of the shared Knowledge Bases built by `BrChatSharedKbStack`, and update `knowledge_base_id` of the referring bots."""
+    """Obtain the ID of the shared Knowledge Bases built by the stack of the environment, and update `knowledge_base_id` of the referring bots."""
     queued_bots = event["QueuedBots"]
     shared_knowledge_bases = event["SharedKnowledgeBases"]
 
-    # Note: stack naming rule is defined on:
-    # cdk/bin/bedrock-shared-knowledge-bases.ts
-    stack_name = "BrChatSharedKbStack"
+    stack_name = get_shared_knowledge_bases_stack_name()
 
     response = cfn.describe_stacks(StackName=stack_name)
     outputs = response["Stacks"][0].get("Outputs")
@@ -66,7 +65,7 @@ def handler(event, context):
         if "OutputKey" in output and "OutputValue" in output
     )
 
-    # Dict of Knowledge Bases built by `BrChatSharedKbStack`. Key is knowledge base hash.
+    # Dict of Knowledge Bases built by the stack of shared Knowledge Bases. Key is knowledge base hash.
     knowledge_bases: dict[str, KnowledgeBase] = {}
 
     for shared_knowledge_base in shared_knowledge_bases:
@@ -194,7 +193,7 @@ def repoint_stale_bots(
     """Point shared Knowledge Base bots at the Knowledge Base built for their settings.
 
     Args:
-        knowledge_bases (dict[str, KnowledgeBase]): Knowledge Bases built by `BrChatSharedKbStack`. Key is knowledge base hash.
+        knowledge_bases (dict[str, KnowledgeBase]): Knowledge Bases built by the stack of shared Knowledge Bases. Key is knowledge base hash.
         excluded_bot_ids (set[str]): Bots to skip, because they are handled as queued bots.
 
     Returns:

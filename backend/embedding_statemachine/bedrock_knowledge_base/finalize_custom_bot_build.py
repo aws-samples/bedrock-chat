@@ -104,15 +104,21 @@ def handler(event, context):
 
     # Shared-KB bots updated outside the SharedKnowledgeBases flow carry no
     # DataSources in the event, and their per-bot stack exposes no
-    # KnowledgeBaseId output, so their file diffs would silently never be
-    # ingested. Fall back to the Knowledge Base already recorded on the bot.
-    if not data_sources and bot_files_diffs:
+    # KnowledgeBaseId output. Fall back to the Knowledge Base recorded on the bot.
+    # Dedicated and existing Knowledge Bases are excluded: they are given by the
+    # stack outputs, and the record read right after the update may be stale.
+    if not data_sources and not knowledge_base_id and bot_files_diffs:
         knowledge_base = find_bot_by_id(bot_id).bedrock_knowledge_base
-        if (
-            knowledge_base
-            and knowledge_base.knowledge_base_id
-            and knowledge_base.data_source_ids
-        ):
+        if knowledge_base is not None and knowledge_base.type == "shared":
+            if (
+                not knowledge_base.knowledge_base_id
+                or not knowledge_base.data_source_ids
+            ):
+                raise ValueError(
+                    f"Bot '{bot_id}' uses a shared Knowledge Base, but no Knowledge Base is "
+                    "recorded on the bot. Its file changes cannot be ingested."
+                )
+
             data_sources.extend(
                 {
                     "KnowledgeBaseId": knowledge_base.knowledge_base_id,

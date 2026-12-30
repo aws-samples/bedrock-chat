@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - Główne stosy dla każdego środowiska będą miały prefiks z nazwą środowiska (np. `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Jednak stosy niestandardowych botów (`BrChatKbStack*`) i stosy publikowania API (`ApiPublishmentStack*`) nie otrzymują prefiksów środowiskowych, ponieważ są tworzone dynamicznie w czasie wykonywania
+   - Stos współdzielonych Knowledge Base również otrzymuje prefiks środowiskowy (np. `dev-BrChatSharedKbStack`). Środowisko `default` używa `BrChatSharedKbStack`. Jeśli aktualizujesz środowisko z wcześniejszej wersji, zobacz [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Nazewnictwo Zasobów**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - Główne stosy dla każdego środowiska będą miały prefiks z nazwą środowiska (np. `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Jednak stosy niestandardowych botów (`BrChatKbStack*`) i stosy publikowania API (`ApiPublishmentStack*`) nie otrzymują prefiksów środowiskowych, ponieważ są tworzone dynamicznie w czasie wykonywania
+   - Stos współdzielonych Knowledge Base również otrzymuje prefiks środowiskowy (np. `dev-BrChatSharedKbStack`). Środowisko `default` używa `BrChatSharedKbStack`. Jeśli aktualizujesz środowisko z wcześniejszej wersji, zobacz [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Nazewnictwo Zasobów**:
 

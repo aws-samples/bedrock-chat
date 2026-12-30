@@ -382,6 +382,7 @@ npx cdk deploy --all
 
    - The main stacks for each environment will be prefixed with the environment name (e.g., `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - However, custom bot stacks (`BrChatKbStack*`) and API publishing stacks (`ApiPublishmentStack*`) do not receive environment prefixes as they are created dynamically at runtime
+   - The stack of shared Knowledge Bases is also prefixed (e.g., `dev-BrChatSharedKbStack`). The `default` environment uses `BrChatSharedKbStack`. When you update an environment from an earlier version, see [Rebuilding the shared Knowledge Bases](./docs/migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Resource Naming**:
 
@@ -483,6 +484,7 @@ npx cdk deploy --all
 
    - The main stacks for each environment will be prefixed with the environment name (e.g., `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - However, custom bot stacks (`BrChatKbStack*`) and API publishing stacks (`ApiPublishmentStack*`) do not receive environment prefixes as they are created dynamically at runtime
+   - The stack of shared Knowledge Bases is also prefixed (e.g., `dev-BrChatSharedKbStack`). The `default` environment uses `BrChatSharedKbStack`. When you update an environment from an earlier version, see [Rebuilding the shared Knowledge Bases](./docs/migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Resource Naming**:
 

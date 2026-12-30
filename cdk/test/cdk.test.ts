@@ -227,7 +227,8 @@ describe("Bedrock Chat Stack Test", () => {
             Condition: {
               StringNotLike: {
                 "aws:ResourceTag/aws:cloudformation:stack-name": [
-                  "BrChatSharedKbStack",
+                  // Only the shared Knowledge Bases of the environment (envPrefix is "test-" here).
+                  "test--BrChatSharedKbStack",
                   "BrChatKbStack*",
                 ],
               },
@@ -263,6 +264,31 @@ describe("Bedrock Chat Stack Test", () => {
         Name: "test--BedrockClaudeChatAllowedExistingKnowledgeBaseIdsParameterName",
       },
     });
+    // The shared Knowledge Bases of the environment are deployed and read in its own stack.
+    const sharedKnowledgeBasesStackNames = Object.values(
+      template.findResources("AWS::Lambda::Function")
+    )
+      .map(
+        (fn) =>
+          fn.Properties.Environment?.Variables?.SHARED_KNOWLEDGE_BASES_STACK_NAME
+      )
+      .filter((name) => name !== undefined);
+    // Backend API, WebSocket API, and FinalizeSharedKnowledgeBasesBuild.
+    expect(sharedKnowledgeBasesStackNames).toEqual([
+      "test--BrChatSharedKbStack",
+      "test--BrChatSharedKbStack",
+      "test--BrChatSharedKbStack",
+    ]);
+    const buildSpecs = Object.values(
+      template.findResources("AWS::CodeBuild::Project")
+    ).map((project) => project.Properties.Source.BuildSpec as string);
+    expect(
+      buildSpecs.some((buildSpec) =>
+        buildSpec.includes(
+          "npx cdk deploy --require-approval never test--BrChatSharedKbStack"
+        )
+      )
+    ).toBe(true);
   });
 
   test("custom domain configuration", () => {

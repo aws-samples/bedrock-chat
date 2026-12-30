@@ -140,6 +140,17 @@ class TestGetSharedKnowledgeBaseIds(unittest.TestCase):
             StackName="BrChatSharedKbStack"
         )
 
+    def test_uses_stack_of_environment(self):
+        self.cfn.describe_stacks.return_value = _describe_stacks_response([])
+        with patch.dict(
+            "os.environ",
+            {"SHARED_KNOWLEDGE_BASES_STACK_NAME": "dev-BrChatSharedKbStack"},
+        ):
+            get_shared_knowledge_base_ids()
+        self.cfn.describe_stacks.assert_called_once_with(
+            StackName="dev-BrChatSharedKbStack"
+        )
+
     def test_stack_not_exist_returns_empty(self):
         self.cfn.describe_stacks.side_effect = ClientError(
             {

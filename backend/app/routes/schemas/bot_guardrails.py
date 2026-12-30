@@ -12,8 +12,10 @@ class BedrockGuardrailsInput(BaseSchema):
     misconduct_threshold: int
     grounding_threshold: Float
     relevance_threshold: Float
-    guardrail_arn: str
-    guardrail_version: str
+    # Ignored. The Guardrail is created and recorded on the bot by the embedding state machine.
+    # Kept for compatibility with clients that send the values read from the bot.
+    guardrail_arn: str = ""
+    guardrail_version: str = ""
 
 
 class BedrockGuardrailsOutput(BaseSchema):

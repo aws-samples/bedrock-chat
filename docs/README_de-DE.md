@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - Die Hauptstacks für jede Umgebung erhalten ein Präfix mit dem Umgebungsnamen (z.B. `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Allerdings erhalten benutzerdefinierte Bot-Stacks (`BrChatKbStack*`) und API-Veröffentlichungs-Stacks (`ApiPublishmentStack*`) keine Umgebungspräfixe, da sie zur Laufzeit dynamisch erstellt werden
+   - Der Stack der gemeinsam genutzten Knowledge Bases erhält ebenfalls ein Präfix (z. B. `dev-BrChatSharedKbStack`). Die Umgebung `default` verwendet `BrChatSharedKbStack`. Wenn Sie eine Umgebung von einer früheren Version aktualisieren, lesen Sie [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Ressourcenbenennung**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - Die Haupt-Stacks für jede Umgebung erhalten ein Präfix mit dem Umgebungsnamen (z.B. `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Allerdings erhalten Custom Bot Stacks (`BrChatKbStack*`) und API-Veröffentlichungs-Stacks (`ApiPublishmentStack*`) keine Umgebungspräfixe, da sie zur Laufzeit dynamisch erstellt werden
+   - Der Stack der gemeinsam genutzten Knowledge Bases erhält ebenfalls ein Präfix (z. B. `dev-BrChatSharedKbStack`). Die Umgebung `default` verwendet `BrChatSharedKbStack`. Wenn Sie eine Umgebung von einer früheren Version aktualisieren, lesen Sie [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Ressourcen-Benennung**:
 
