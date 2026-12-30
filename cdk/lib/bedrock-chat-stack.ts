@@ -228,6 +228,7 @@ export class BedrockChatStack extends cdk.Stack {
     });
 
     const embedding = new Embedding(this, "Embedding", {
+      envPrefix: props.envPrefix,
       bedrockRegion: props.bedrockRegion,
       database,
       documentBucket: props.documentBucket,
@@ -254,6 +255,7 @@ export class BedrockChatStack extends cdk.Stack {
     const knowledgeBaseAccessPolicy = createKnowledgeBaseAccessPolicy(
       this,
       props.bedrockRegion,
+      props.envPrefix,
       props.allowedExistingKnowledgeBaseIds ?? []
     );
 
@@ -320,6 +322,7 @@ export class BedrockChatStack extends cdk.Stack {
 
     // For streaming response
     const websocket = new WebSocket(this, "WebSocket", {
+      envPrefix: props.envPrefix,
       accessLogBucket,
       database,
       auth,

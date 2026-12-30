@@ -17,8 +17,10 @@ import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import * as tasks from "aws-cdk-lib/aws-stepfunctions-tasks";
 import { Platform } from "aws-cdk-lib/aws-ecr-assets";
 import { Database } from "./database";
+import { sharedKnowledgeBasesStackName } from "../utils/knowledge-base-access";
 
 export interface EmbeddingProps {
+  readonly envPrefix: string;
   readonly database: Database;
   readonly bedrockRegion: string;
   readonly documentBucket: IBucket;
@@ -187,7 +189,10 @@ export class Embedding extends Construct {
           }
         ),
         memorySize: 512,
-        timeout: Duration.minutes(1),
+        // Re-pointing stale bots scans the bot table and updates every shared bot after
+        // the shared Knowledge Bases are replaced. If the handler timed out, the entire
+        // synchronization of the new Knowledge Bases would never be scheduled.
+        timeout: Duration.minutes(15),
         role: handlerRole,
         environment: {
           ACCOUNT: Stack.of(this).account,
@@ -196,6 +201,9 @@ export class Embedding extends Construct {
           CONVERSATION_TABLE_NAME: props.database.conversationTable.tableName,
           BOT_TABLE_NAME: props.database.botTable.tableName,
           TABLE_ACCESS_ROLE_ARN: props.database.tableAccessRole.roleArn,
+          SHARED_KNOWLEDGE_BASES_STACK_NAME: sharedKnowledgeBasesStackName(
+            props.envPrefix
+          ),
         },
         logRetention: logs.RetentionDays.THREE_MONTHS,
       }

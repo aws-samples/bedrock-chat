@@ -624,7 +624,13 @@ class BotModel(BaseModel):
             ),
             bedrock_guardrails=(
                 BedrockGuardrailsModel.model_validate(
-                    bot_input.bedrock_guardrails.model_dump()
+                    # `guardrail_arn` and `guardrail_version` are managed by the embedding state machine.
+                    # Never accept them from clients.
+                    {
+                        **bot_input.bedrock_guardrails.model_dump(),
+                        "guardrail_arn": "",
+                        "guardrail_version": "",
+                    }
                 )
                 if bot_input.bedrock_guardrails
                 else None

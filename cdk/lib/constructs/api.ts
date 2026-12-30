@@ -31,6 +31,7 @@ import {
   PythonFunction,
 } from "@aws-cdk/aws-lambda-python-alpha";
 import { Database } from "./database";
+import { sharedKnowledgeBasesStackName } from "../utils/knowledge-base-access";
 
 export interface ApiProps {
   readonly database: Database;
@@ -315,6 +316,9 @@ export class Api extends Construct {
         DEFAULT_MODEL: props.defaultModel || "",
         ALLOWED_EXISTING_KNOWLEDGE_BASE_IDS_PARAMETER_NAME:
           props.allowedExistingKnowledgeBaseIdsParameter.parameterName,
+        SHARED_KNOWLEDGE_BASES_STACK_NAME: sharedKnowledgeBasesStackName(
+          props.envPrefix
+        ),
         TITLE_MODEL: props.titleModel || "",
         OPENSEARCH_DOMAIN_ENDPOINT: props.openSearchEndpoint || "",
         LOGO_PATH: props.logoPath || "",

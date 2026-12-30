@@ -3,6 +3,7 @@ from typing import List, TypedDict
 
 import boto3
 from app.repositories.custom_bot import (
+    find_bot_by_id,
     update_knowledge_base_id,
     update_guardrails_params,
 )
@@ -100,6 +101,32 @@ def handler(event, context):
             for data_source_id in data_source_ids
         )
         update_knowledge_base_id(user_id, bot_id, knowledge_base_id, data_source_ids)
+
+    # Shared-KB bots updated outside the SharedKnowledgeBases flow carry no
+    # DataSources in the event, and their per-bot stack exposes no
+    # KnowledgeBaseId output. Fall back to the Knowledge Base recorded on the bot.
+    # Dedicated and existing Knowledge Bases are excluded: they are given by the
+    # stack outputs, and the record read right after the update may be stale.
+    if not data_sources and not knowledge_base_id and bot_files_diffs:
+        knowledge_base = find_bot_by_id(bot_id).bedrock_knowledge_base
+        if knowledge_base is not None and knowledge_base.type == "shared":
+            if (
+                not knowledge_base.knowledge_base_id
+                or not knowledge_base.data_source_ids
+            ):
+                raise ValueError(
+                    f"Bot '{bot_id}' uses a shared Knowledge Base, but no Knowledge Base is "
+                    "recorded on the bot. Its file changes cannot be ingested."
+                )
+
+            data_sources.extend(
+                {
+                    "KnowledgeBaseId": knowledge_base.knowledge_base_id,
+                    "DataSourceId": data_source_id,
+                    "FilesDiffs": bot_files_diffs,
+                }
+                for data_source_id in knowledge_base.data_source_ids
+            )
 
     # Update `guardrail_arn` of the bot using dedicated Guardrail.
     guardrail_arn = stack_outputs.get("GuardrailArn")

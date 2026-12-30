@@ -10,7 +10,7 @@ The default value of `allowedExistingKnowledgeBaseIds` is an empty list, which m
 Bedrock Chat identifies the Knowledge Bases it created by the tag `aws:cloudformation:stack-name`, which CloudFormation attaches automatically. A Knowledge Base is regarded as created by Bedrock Chat if the value of the tag matches one of the following:
 
 - `BrChatKbStack*`: Knowledge Bases created for bots (dedicated Knowledge Bases)
-- `BrChatSharedKbStack`: shared Knowledge Bases
+- `BrChatSharedKbStack`, `<envName>-BrChatSharedKbStack`: shared Knowledge Bases (for the `default` environment and the other environments respectively)
 
 Knowledge Bases created by earlier versions already have this tag, so no migration is needed for them.
 
@@ -23,7 +23,7 @@ Knowledge Bases created by earlier versions already have this tag, so no migrati
 - The IAM roles of the backend API, the WebSocket API, and the published APIs cannot read Knowledge Bases that are neither created by Bedrock Chat nor listed in `allowedExistingKnowledgeBaseIds`.
 
 > [!NOTE]
-> The names of the stacks that create Knowledge Bases do not include the environment name. Therefore, if you deploy multiple environments (`envName`) in the same account, the IAM policy of each environment allows reading the Knowledge Bases created by all environments. Isolation between users is enforced by the backend. To isolate environments strictly, deploy them in separate accounts.
+> The names of the stacks that create dedicated Knowledge Bases do not include the environment name. Therefore, if you deploy multiple environments (`envName`) in the same account, the IAM policy of each environment allows reading the dedicated Knowledge Bases created by all environments. Shared Knowledge Bases are created in a stack of each environment, and the IAM policy allows reading only those of its environment. Isolation between users is enforced by the backend. To isolate environments strictly, deploy them in separate accounts.
 
 ## Steps
 
@@ -62,7 +62,7 @@ poetry install
 poetry run python ../docs/migration/list_existing_knowledge_bases.py knowledge-bases
 ```
 
-The script requires `cloudformation:DescribeStacks` on `BedrockChatStack` and `BrChatSharedKbStack`, `s3:GetBucketLocation` on the document bucket, `dynamodb:Scan` on the bot table, `bedrock:GetKnowledgeBase`, and `bedrock:ListTagsForResource`.
+The script requires `cloudformation:DescribeStacks` on `BedrockChatStack` and the stacks of shared Knowledge Bases (`BrChatSharedKbStack`, and `<envName>-BrChatSharedKbStack` for environments other than `default`), `s3:GetBucketLocation` on the document bucket, `dynamodb:Scan` on the bot table, `bedrock:GetKnowledgeBase`, and `bedrock:ListTagsForResource`.
 
 The script prints three sections. Knowledge Bases are shown with the ID, the name, and the description if set. Bots are shown with the ID, the title, and whether the bot has a published API. Example:
 

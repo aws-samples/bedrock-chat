@@ -105,6 +105,17 @@ def calc_knowledge_base_hash(knowledge_base: BedrockKnowledgeBaseModel) -> str:
     Args:
         knowledge_base (BedrockKnowledgeBaseModel): Knowledge Base settings
 
+    Only settings that affect the Knowledge Base resources are included.
+    `search_params` is excluded because it is applied at query time
+    (see `app/vector_search.py`). `web_crawling_scope` and `web_crawling_filters`
+    are excluded because shared Knowledge Bases have no web crawler data source;
+    changes to them are detected separately in `BotModifyInput.is_embedding_required`.
+    Bots that differ only in these settings share the same Knowledge Base.
+
+    NOTE: The hash is the construct ID of each Knowledge Base in `BrChatSharedKbStack`
+    (cdk/lib/bedrock-shared-knowledge-bases-stack.ts). Changing what it includes
+    replaces every shared Knowledge Base on the next shared synchronization.
+
     Returns:
         str: BASE32 encoded MD5 hashcode of JSON-formatted Knowledge Base settings.
     """
@@ -116,6 +127,9 @@ def calc_knowledge_base_hash(knowledge_base: BedrockKnowledgeBaseModel) -> str:
                         "knowledge_base_id",
                         "exist_knowledge_base_id",
                         "data_source_ids",
+                        "search_params",
+                        "web_crawling_scope",
+                        "web_crawling_filters",
                     }
                 ).encode(),
                 usedforsecurity=False,

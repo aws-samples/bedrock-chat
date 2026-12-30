@@ -13,7 +13,10 @@ import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as logs from "aws-cdk-lib/aws-logs";
 import { excludeDockerImage } from "./constants/docker";
-import { sharedKnowledgeBasesStackArn } from "./utils/knowledge-base-access";
+import {
+  sharedKnowledgeBasesStackArn,
+  sharedKnowledgeBasesStackName,
+} from "./utils/knowledge-base-access";
 
 interface ApiPublishmentStackProps extends StackProps {
   readonly bedrockRegion: string;
@@ -28,6 +31,8 @@ interface ApiPublishmentStackProps extends StackProps {
   readonly allowedExistingKnowledgeBaseIdsParameterName: string;
   // ARN of the managed policy exported by BedrockChatStack. See createKnowledgeBaseAccessPolicy.
   readonly knowledgeBaseAccessPolicyArn: string;
+  // Environment prefix of the BedrockChatStack that publishes this API.
+  readonly envPrefix: string;
   readonly largeMessageBucketName: string;
   readonly corsOptions?: apigateway.CorsOptions;
 }
@@ -117,7 +122,11 @@ export class ApiPublishmentStack extends Stack {
       new iam.PolicyStatement({
         actions: ["cloudformation:DescribeStacks"],
         resources: [
-          sharedKnowledgeBasesStackArn(Stack.of(this), props.bedrockRegion),
+          sharedKnowledgeBasesStackArn(
+            Stack.of(this),
+            props.bedrockRegion,
+            props.envPrefix
+          ),
         ],
       })
     );
@@ -187,6 +196,9 @@ export class ApiPublishmentStack extends Stack {
           TABLE_ACCESS_ROLE_ARN: props.tableAccessRoleArn,
           ALLOWED_EXISTING_KNOWLEDGE_BASE_IDS_PARAMETER_NAME:
             props.allowedExistingKnowledgeBaseIdsParameterName,
+          SHARED_KNOWLEDGE_BASES_STACK_NAME: sharedKnowledgeBasesStackName(
+            props.envPrefix
+          ),
         },
         role: sqsConsumeHandlerRole,
         logRetention: logs.RetentionDays.THREE_MONTHS,

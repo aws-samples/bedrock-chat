@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - 각 환경의 메인 스택은 환경 이름으로 접두사가 붙습니다(예: `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - 하지만 커스텀 봇 스택(`BrChatKbStack*`)과 API 게시 스택(`ApiPublishmentStack*`)은 런타임에 동적으로 생성되므로 환경 접두사를 받지 않습니다
+   - 공유 Knowledge Base 스택도 환경 접두사를 받습니다(예: `dev-BrChatSharedKbStack`). `default` 환경은 `BrChatSharedKbStack`을 사용합니다. 이전 버전에서 환경을 업데이트하는 경우 [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)를 참조하세요
 
 2. **리소스 이름 지정**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - 각 환경의 주요 스택은 환경 이름으로 접두사가 붙습니다(예: `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - 단, 커스텀 봇 스택(`BrChatKbStack*`)과 API 게시 스택(`ApiPublishmentStack*`)은 런타임에 동적으로 생성되므로 환경 접두사를 받지 않습니다
+   - 공유 Knowledge Base 스택도 환경 접두사를 받습니다(예: `dev-BrChatSharedKbStack`). `default` 환경은 `BrChatSharedKbStack`을 사용합니다. 이전 버전에서 환경을 업데이트하는 경우 [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)를 참조하세요
 
 2. **리소스 이름 지정**:
 

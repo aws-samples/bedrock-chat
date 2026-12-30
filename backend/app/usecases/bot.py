@@ -271,6 +271,30 @@ def modify_owned_bot(
     else:
         updated_kb = current_bot_kb
 
+    # `guardrail_arn` and `guardrail_version` are managed by the embedding state machine. Never accept them from clients.
+    # Keep the stored ones while the Guardrail is enabled. `update_bot` keeps them in the database as well.
+    updated_guardrails: BedrockGuardrailsModel | None = None
+    if modify_input.bedrock_guardrails:
+        keep_guardrail = (
+            modify_input.bedrock_guardrails.is_guardrail_enabled
+            and bot.bedrock_guardrails is not None
+        )
+        updated_guardrails = BedrockGuardrailsModel(
+            **modify_input.bedrock_guardrails.model_dump(
+                exclude={"guardrail_arn", "guardrail_version"}
+            ),
+            guardrail_arn=(
+                bot.bedrock_guardrails.guardrail_arn
+                if keep_guardrail and bot.bedrock_guardrails
+                else ""
+            ),
+            guardrail_version=(
+                bot.bedrock_guardrails.guardrail_version
+                if keep_guardrail and bot.bedrock_guardrails
+                else ""
+            ),
+        )
+
     update_bot(
         bot.owner_user_id,
         bot_id,
@@ -304,9 +328,7 @@ def modify_owned_bot(
         ),
         bedrock_knowledge_base=updated_kb,
         bedrock_guardrails=(
-            BedrockGuardrailsModel(**modify_input.bedrock_guardrails.model_dump())
-            if modify_input.bedrock_guardrails
-            else None
+            updated_guardrails.model_copy() if updated_guardrails else None
         ),
         active_models=ActiveModelsOutput.model_validate(
             modify_input.active_models.model_dump()  # type: ignore
@@ -365,8 +387,8 @@ def modify_owned_bot(
             else None
         ),
         bedrock_guardrails=(
-            BedrockGuardrailsOutput(**modify_input.bedrock_guardrails.model_dump())
-            if modify_input.bedrock_guardrails
+            BedrockGuardrailsOutput(**updated_guardrails.model_dump())
+            if updated_guardrails
             else None
         ),
         active_models=ActiveModelsOutput.model_validate(

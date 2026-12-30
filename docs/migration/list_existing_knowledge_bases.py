@@ -1,8 +1,9 @@
 """List the Knowledge Bases referred to by bots, for the migration to v3.18.2.
 
 This script is read-only. It scans the bot table, describes the stack of the
-shared Knowledge Bases (`BrChatSharedKbStack`), and reads the Knowledge Bases
-referred to by bots. It does not modify any resources.
+shared Knowledge Bases (`BrChatSharedKbStack`, or `<envName>-BrChatSharedKbStack`
+for environments other than `default`), and reads the Knowledge Bases referred
+to by bots. It does not modify any resources.
 
 Subcommands:
     knowledge-bases  Step 2 of the migration guide. Lists the Knowledge Bases to
@@ -28,7 +29,8 @@ from bedrock_chat_deployment import (
     resolve_deployment,
 )
 
-SHARED_KNOWLEDGE_BASES_STACK_NAME = "BrChatSharedKbStack"
+# Stack of the shared Knowledge Bases used by all environments before they had their own stacks.
+LEGACY_SHARED_KNOWLEDGE_BASES_STACK_NAME = "BrChatSharedKbStack"
 SHARED_KNOWLEDGE_BASE_ID_OUTPUT_PREFIX = "KnowledgeBaseId"
 DEDICATED_KNOWLEDGE_BASE_STACK_NAME_PREFIX = "BrChatKbStack"
 # CloudFormation attaches this tag to the Knowledge Bases it creates.
@@ -102,9 +104,16 @@ class Report:
 
 
 class KnowledgeBaseReader:
-    def __init__(self, region: str):
+    def __init__(self, deployment: Deployment):
+        region = deployment.bedrock_region
         self.client = boto3.client("bedrock-agent", region_name=region)
-        self.shared_ids = get_shared_knowledge_base_ids(region)
+        # Until the shared Knowledge Bases of the environment are rebuilt in its own stack,
+        # its bots refer to the shared Knowledge Bases in the legacy stack.
+        self.shared_ids = get_shared_knowledge_base_ids(
+            region, deployment.shared_knowledge_bases_stack_name
+        ) | get_shared_knowledge_base_ids(
+            region, LEGACY_SHARED_KNOWLEDGE_BASES_STACK_NAME
+        )
         self.cache: dict[str, KnowledgeBase] = {}
 
     def read(self, knowledge_base_id: str) -> KnowledgeBase:
@@ -130,10 +139,10 @@ class KnowledgeBaseReader:
         return kb
 
 
-def get_shared_knowledge_base_ids(region: str) -> set[str]:
+def get_shared_knowledge_base_ids(region: str, stack_name: str) -> set[str]:
     cfn = boto3.client("cloudformation", region_name=region)
     try:
-        response = cfn.describe_stacks(StackName=SHARED_KNOWLEDGE_BASES_STACK_NAME)
+        response = cfn.describe_stacks(StackName=stack_name)
     except ClientError as e:
         if "does not exist" in e.response.get("Error", {}).get("Message", ""):
             return set()
@@ -282,7 +291,7 @@ def print_section(title: str, note: str, lines: list[str]) -> None:
 
 
 def command_knowledge_bases(deployment: Deployment) -> None:
-    reader = KnowledgeBaseReader(deployment.bedrock_region)
+    reader = KnowledgeBaseReader(deployment)
     report = build_report(scan_bots(deployment), reader)
 
     candidate_lines: list[str] = []
@@ -325,7 +334,7 @@ def read_allowlist(deployment: Deployment) -> frozenset[str]:
 
 def command_publications(deployment: Deployment) -> None:
     allowlist = read_allowlist(deployment)
-    reader = KnowledgeBaseReader(deployment.bedrock_region)
+    reader = KnowledgeBaseReader(deployment)
     report = build_report(scan_bots(deployment), reader)
 
     # A published bot is a risk if it refers to a Knowledge Base that v3.18.2 does not allow.

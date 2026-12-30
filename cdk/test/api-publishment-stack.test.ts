@@ -20,6 +20,7 @@ describe("ApiPublishmentStack", () => {
     usagePlan: {},
     allowedExistingKnowledgeBaseIdsParameterName: PARAMETER_NAME,
     knowledgeBaseAccessPolicyArn: KNOWLEDGE_BASE_ACCESS_POLICY_ARN,
+    envPrefix: "dev",
   });
   const template = Template.fromStack(stack);
 
@@ -114,6 +115,28 @@ describe("ApiPublishmentStack", () => {
     expect(
       variables("ApiHandler").ALLOWED_EXISTING_KNOWLEDGE_BASE_IDS_PARAMETER_NAME
     ).toBeUndefined();
+  });
+
+  test("SqsConsumeHandler identifies the shared Knowledge Bases of the environment", () => {
+    const [fn] = Object.entries(
+      template.findResources("AWS::Lambda::Function")
+    ).filter(([id]) => id.startsWith("SqsConsumeHandler"));
+    expect(
+      fn[1].Properties.Environment.Variables.SHARED_KNOWLEDGE_BASES_STACK_NAME
+    ).toBe("dev-BrChatSharedKbStack");
+    const describeStacks = Object.values(
+      template.findResources("AWS::IAM::Policy", {
+        Properties: { Roles: Match.arrayWith([{ Ref: sqsConsumeHandlerRole }]) },
+      })
+    )
+      .flatMap((policy) => policy.Properties.PolicyDocument.Statement)
+      .find(
+        (statement: { Action: string | string[] }) =>
+          statement.Action === "cloudformation:DescribeStacks"
+      );
+    expect(JSON.stringify(describeStacks.Resource)).toContain(
+      ":cloudformation:us-east-1:123456789012:stack/dev-BrChatSharedKbStack/*"
+    );
   });
 
   test("no inline Deny for Knowledge Bases remains", () => {
