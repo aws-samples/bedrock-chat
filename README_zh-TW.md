@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - 每個環境的主要堆疊將帶有環境名稱前綴（例如 `dev-BedrockChatStack`、`prod-BedrockChatStack`）
    - 但是，自訂機器人堆疊（`BrChatKbStack*`）和 API 發佈堆疊（`ApiPublishmentStack*`）不會收到環境前綴，因為它們是在運行時動態建立的
+   - 共享 Knowledge Base 的堆疊也會收到環境前綴（例如 `dev-BrChatSharedKbStack`）。`default` 環境使用 `BrChatSharedKbStack`。從較早版本更新環境時，請參閱 [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **資源命名**：
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - 每個環境的主要堆疊將帶有環境名稱前綴（例如 `dev-BedrockChatStack`、`prod-BedrockChatStack`）
    - 但是，自定義機器人堆疊（`BrChatKbStack*`）和 API 發布堆疊（`ApiPublishmentStack*`）不會收到環境前綴，因為它們是在執行時動態創建的
+   - 共享 Knowledge Base 的堆疊也會收到環境前綴（例如 `dev-BrChatSharedKbStack`）。`default` 環境使用 `BrChatSharedKbStack`。從較早版本更新環境時，請參閱 [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **資源命名**：
 

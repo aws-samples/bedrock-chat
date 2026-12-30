@@ -10,7 +10,7 @@
 Bedrock Chat は、自分が作成した Knowledge Base を、CloudFormation が自動で付けるタグ `aws:cloudformation:stack-name` で判定します。タグの値が次のどれかに一致する Knowledge Base を、Bedrock Chat が作成したものとみなします。
 
 - `BrChatKbStack*`：ボット用に作成した Knowledge Base（専用の Knowledge Base）
-- `BrChatSharedKbStack`：共有 Knowledge Base
+- `BrChatSharedKbStack`、`<envName>-BrChatSharedKbStack`：共有 Knowledge Base（それぞれ `default` 環境と、それ以外の環境）
 
 以前のバージョンで作成された Knowledge Base にもこのタグはすでに付いているので、それらの移行は不要です。
 
@@ -23,7 +23,7 @@ Bedrock Chat は、自分が作成した Knowledge Base を、CloudFormation が
 - バックエンドの API、WebSocket の API、公開 API の IAM ロールは、Bedrock Chat が作成しておらず、`allowedExistingKnowledgeBaseIds` にもない Knowledge Base を読めなくなります。
 
 > [!NOTE]
-> Knowledge Base を作成するスタックの名前には、環境の名前が含まれません。そのため、同じアカウントに複数の環境（`envName`）をデプロイしている場合、各環境の IAM ポリシーは、すべての環境が作成した Knowledge Base の読み取りを許可します。ユーザー間の分離はバックエンドが担います。環境どうしを厳密に分離したい場合は、アカウントを分けてデプロイしてください。
+> 専用の Knowledge Base を作成するスタックの名前には、環境の名前が含まれません。そのため、同じアカウントに複数の環境（`envName`）をデプロイしている場合、各環境の IAM ポリシーは、すべての環境が作成した専用の Knowledge Base の読み取りを許可します。共有 Knowledge Base は環境ごとのスタックに作成され、IAM ポリシーは自分の環境のものだけの読み取りを許可します。ユーザー間の分離はバックエンドが担います。環境どうしを厳密に分離したい場合は、アカウントを分けてデプロイしてください。
 
 ## 手順
 
@@ -62,7 +62,7 @@ poetry install
 poetry run python ../docs/migration/list_existing_knowledge_bases.py knowledge-bases
 ```
 
-スクリプトの実行には、`BedrockChatStack` と `BrChatSharedKbStack` への `cloudformation:DescribeStacks`、ドキュメントバケットへの `s3:GetBucketLocation`、ボットテーブルへの `dynamodb:Scan`、`bedrock:GetKnowledgeBase`、`bedrock:ListTagsForResource` の権限が必要です。
+スクリプトの実行には、`BedrockChatStack` と共有 Knowledge Base のスタック（`BrChatSharedKbStack`、`default` 以外の環境では `<envName>-BrChatSharedKbStack` も）への `cloudformation:DescribeStacks`、ドキュメントバケットへの `s3:GetBucketLocation`、ボットテーブルへの `dynamodb:Scan`、`bedrock:GetKnowledgeBase`、`bedrock:ListTagsForResource` の権限が必要です。
 
 スクリプトは3つのセクションを出力します。Knowledge Base は、ID、名前、設定されていれば説明とともに表示します。ボットは、ID、タイトル、API が公開されているかとともに表示します。出力の例：
 

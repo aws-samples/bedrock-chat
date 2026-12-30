@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - 每个环境的主堆栈将以环境名称为前缀（例如，`dev-BedrockChatStack`、`prod-BedrockChatStack`）
    - 但是，自定义机器人堆栈（`BrChatKbStack*`）和 API 发布堆栈（`ApiPublishmentStack*`）不会收到环境前缀，因为它们是在运行时动态创建的
+   - 共享 Knowledge Base 的堆栈也会收到环境前缀（例如 `dev-BrChatSharedKbStack`）。`default` 环境使用 `BrChatSharedKbStack`。从早期版本更新环境时，请参阅 [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **资源命名**：
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - 每个环境的主堆栈将带有环境名称前缀（例如，`dev-BedrockChatStack`、`prod-BedrockChatStack`）
    - 但是，自定义机器人堆栈（`BrChatKbStack*`）和 API 发布堆栈（`ApiPublishmentStack*`）不会收到环境前缀，因为它们是在运行时动态创建的
+   - 共享 Knowledge Base 的堆栈也会收到环境前缀（例如 `dev-BrChatSharedKbStack`）。`default` 环境使用 `BrChatSharedKbStack`。从早期版本更新环境时，请参阅 [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **资源命名**：
 

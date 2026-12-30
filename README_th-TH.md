@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - สแต็กหลักสำหรับแต่ละสภาพแวดล้อมจะมีคำนำหน้าด้วยชื่อสภาพแวดล้อม (เช่น `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - อย่างไรก็ตาม สแต็กบอทที่กำหนดเอง (`BrChatKbStack*`) และสแต็กการเผยแพร่ API (`ApiPublishmentStack*`) ไม่ได้รับคำนำหน้าสภาพแวดล้อมเนื่องจากถูกสร้างขึ้นแบบไดนามิกในขณะรันไทม์
+   - สแต็กของ Knowledge Base ที่ใช้ร่วมกันก็ได้รับคำนำหน้าสภาพแวดล้อมเช่นกัน (เช่น `dev-BrChatSharedKbStack`) สภาพแวดล้อม `default` ใช้ `BrChatSharedKbStack` หากคุณอัปเดตสภาพแวดล้อมจากเวอร์ชันก่อนหน้า โปรดดู [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **การตั้งชื่อทรัพยากร**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - Stack หลักสำหรับแต่ละสภาพแวดล้อมจะมีคำนำหน้าด้วยชื่อสภาพแวดล้อม (เช่น `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - อย่างไรก็ตาม stack บอทที่กำหนดเอง (`BrChatKbStack*`) และ stack การเผยแพร่ API (`ApiPublishmentStack*`) จะไม่ได้รับคำนำหน้าสภาพแวดล้อมเนื่องจากถูกสร้างขึ้นแบบไดนามิกในขณะรันไทม์
+   - สแต็กของ Knowledge Base ที่ใช้ร่วมกันก็ได้รับคำนำหน้าสภาพแวดล้อมเช่นกัน (เช่น `dev-BrChatSharedKbStack`) สภาพแวดล้อม `default` ใช้ `BrChatSharedKbStack` หากคุณอัปเดตสภาพแวดล้อมจากเวอร์ชันก่อนหน้า โปรดดู [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **การตั้งชื่อทรัพยากร**:
 
