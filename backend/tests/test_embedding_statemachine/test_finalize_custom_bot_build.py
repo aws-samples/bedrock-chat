@@ -80,14 +80,8 @@ class TestFinalizeCustomBotBuild(unittest.TestCase):
         ) as self.update_knowledge_base_id, patch.object(
             finalize, "update_guardrails_params"
         ) as self.update_guardrails_params, patch.object(
-            # The handler does not read the bot record. `create=True` allows this patch
-            # anyway, so that a change that starts to read it gets the record of the
-            # test case instead of accessing DynamoDB.
-            finalize,
-            "find_bot_by_id",
-            create=True,
-            return_value=bot,
-        ):
+            finalize, "find_bot_by_id", return_value=bot
+        ) as self.find_bot_by_id:
             return finalize.handler(event, None)
 
     @staticmethod
@@ -131,6 +125,7 @@ class TestFinalizeCustomBotBuild(unittest.TestCase):
             ],
         )
         self.update_knowledge_base_id.assert_not_called()
+        self.find_bot_by_id.assert_not_called()
 
     def test_dedicated_knowledge_base_from_stack_outputs(self):
         result = self._run(
@@ -173,6 +168,25 @@ class TestFinalizeCustomBotBuild(unittest.TestCase):
         self.update_knowledge_base_id.assert_called_once_with(
             USER_ID, BOT_ID, "EXISTING_KB", []
         )
+        self.find_bot_by_id.assert_not_called()
+
+    def test_shared_bot_with_files_diff_falls_back_to_record(self):
+        # Without a shared Knowledge Base synchronization, the event has no
+        # `DataSources`, and `BrChatKbStack{botId}` has no Knowledge Base.
+        result = self._run(
+            _event(added=["a.pdf"], deleted=["b.pdf"]),
+            {},
+            _bot("shared", "SHARED_KB", ["SHARED_DS"]),
+        )
+        self.assertEqual(self._targets(result), [("SHARED_KB", "SHARED_DS")])
+        files_diff = result["DataSources"][0]["FilesDiffs"][0]
+        self.assertEqual(files_diff["Added"], ["a.pdf"])
+        self.assertEqual(files_diff["Deleted"], ["b.pdf"])
+        self.update_knowledge_base_id.assert_not_called()
+
+    def test_shared_bot_without_recorded_knowledge_base_fails(self):
+        with self.assertRaises(ValueError):
+            self._run(_event(added=["a.pdf"]), {}, _bot("shared", None, None))
 
     def test_guardrail_from_stack_outputs(self):
         self._run(
