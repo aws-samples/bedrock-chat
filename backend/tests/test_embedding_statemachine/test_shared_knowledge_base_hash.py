@@ -14,6 +14,7 @@ from app.repositories.models.custom_bot_kb import (
     FixedSizeParamsModel,
     OpenSearchParamsModel,
     SearchParamsModel,
+    WebCrawlingFiltersModel,
     calc_knowledge_base_hash,
 )
 from embedding_statemachine.bedrock_knowledge_base import (
@@ -65,6 +66,23 @@ class TestCalcKnowledgeBaseHash(unittest.TestCase):
         self.assertNotEqual(
             calc_knowledge_base_hash(_kb(embeddings_model="titan_v2")),
             calc_knowledge_base_hash(_kb(embeddings_model="cohere_multilingual_v3")),
+        )
+
+    def test_web_crawling_settings_do_not_change_hash(self):
+        # Shared Knowledge Bases have no web crawler data source.
+        base = calc_knowledge_base_hash(_kb())
+        self.assertEqual(
+            base,
+            calc_knowledge_base_hash(
+                _kb().model_copy(
+                    update={
+                        "web_crawling_scope": "HOST_ONLY",
+                        "web_crawling_filters": WebCrawlingFiltersModel(
+                            exclude_patterns=[".*\\.pdf"], include_patterns=[]
+                        ),
+                    }
+                )
+            ),
         )
 
     def test_ids_do_not_change_hash(self):
