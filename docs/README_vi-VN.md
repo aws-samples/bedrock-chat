@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - Các stack chính cho mỗi môi trường sẽ có tiền tố là tên môi trường (ví dụ: `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Tuy nhiên, các stack bot tùy chỉnh (`BrChatKbStack*`) và stack phát hành API (`ApiPublishmentStack*`) không nhận tiền tố môi trường vì chúng được tạo động trong thời gian chạy
+   - Stack của các Knowledge Base dùng chung cũng nhận tiền tố môi trường (ví dụ: `dev-BrChatSharedKbStack`). Môi trường `default` sử dụng `BrChatSharedKbStack`. Nếu bạn cập nhật một môi trường từ phiên bản trước, hãy xem [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Đặt tên Tài nguyên**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - Các stack chính cho mỗi môi trường sẽ có tiền tố là tên môi trường (ví dụ: `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Tuy nhiên, các stack bot tùy chỉnh (`BrChatKbStack*`) và stack xuất bản API (`ApiPublishmentStack*`) không nhận tiền tố môi trường vì chúng được tạo động trong thời gian chạy
+   - Stack của các Knowledge Base dùng chung cũng nhận tiền tố môi trường (ví dụ: `dev-BrChatSharedKbStack`). Môi trường `default` sử dụng `BrChatSharedKbStack`. Nếu bạn cập nhật một môi trường từ phiên bản trước, hãy xem [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Đặt tên tài nguyên**:
 

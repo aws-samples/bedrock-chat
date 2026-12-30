@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - Los stacks principales para cada entorno tendrán el prefijo del nombre del entorno (ej., `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Sin embargo, los stacks de bots personalizados (`BrChatKbStack*`) y los stacks de publicación de API (`ApiPublishmentStack*`) no reciben prefijos de entorno ya que se crean dinámicamente en tiempo de ejecución
+   - El stack de las Knowledge Bases compartidas también recibe el prefijo (p. ej., `dev-BrChatSharedKbStack`). El entorno `default` usa `BrChatSharedKbStack`. Si actualiza un entorno desde una versión anterior, consulte [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Nomenclatura de Recursos**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - Los stacks principales para cada entorno tendrán el prefijo del nombre del entorno (ej., `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Sin embargo, los stacks de bot personalizados (`BrChatKbStack*`) y los stacks de publicación de API (`ApiPublishmentStack*`) no reciben prefijos de entorno ya que se crean dinámicamente en tiempo de ejecución
+   - El stack de las Knowledge Bases compartidas también recibe el prefijo (p. ej., `dev-BrChatSharedKbStack`). El entorno `default` usa `BrChatSharedKbStack`. Si actualiza un entorno desde una versión anterior, consulte [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Nomenclatura de Recursos**:
 

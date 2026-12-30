@@ -356,6 +356,7 @@ npx cdk deploy --all
 
    - Stack utama untuk setiap persekitaran akan mempunyai awalan nama persekitaran (contoh: `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Walau bagaimanapun, stack bot tersuai (`BrChatKbStack*`) dan stack penerbitan API (`ApiPublishmentStack*`) tidak menerima awalan persekitaran kerana ia dicipta secara dinamik semasa runtime
+   - Stack Knowledge Base kongsi juga menerima awalan persekitaran (cth., `dev-BrChatSharedKbStack`). Persekitaran `default` menggunakan `BrChatSharedKbStack`. Jika anda mengemas kini persekitaran daripada versi terdahulu, lihat [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Penamaan Sumber**:
 
@@ -457,6 +458,7 @@ npx cdk deploy --all
 
    - Tindanan utama untuk setiap persekitaran akan diawali dengan nama persekitaran (cth., `dev-BedrockChatStack`, `prod-BedrockChatStack`)
    - Walau bagaimanapun, tindanan bot tersuai (`BrChatKbStack*`) dan tindanan penerbitan API (`ApiPublishmentStack*`) tidak menerima awalan persekitaran kerana ia dicipta secara dinamik semasa masa jalanan
+   - Stack Knowledge Base kongsi juga menerima awalan persekitaran (cth., `dev-BrChatSharedKbStack`). Persekitaran `default` menggunakan `BrChatSharedKbStack`. Jika anda mengemas kini persekitaran daripada versi terdahulu, lihat [Rebuilding the shared Knowledge Bases](./migration/SHARED_KNOWLEDGE_BASE_REBUILD.md)
 
 2. **Penamaan Sumber**:
 
