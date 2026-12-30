@@ -724,6 +724,27 @@ def find_queued_bots() -> list[BotModel]:
     return bots
 
 
+def find_shared_knowledge_base_bots() -> list[BotModel]:
+    """Find all bots that use a shared Knowledge Base."""
+    bot_table = get_bot_table_client()
+    bots: list[BotModel] = []
+    scan_params = {
+        "FilterExpression": Attr("BedrockKnowledgeBase.type").eq("shared"),
+    }
+    while True:
+        response = bot_table.scan(**scan_params)
+        items = response["Items"]
+        bots.extend(BotModel.from_dynamo_item(item) for item in items)
+
+        last_evaluated_key = response.get("LastEvaluatedKey")
+        if last_evaluated_key is None:
+            break
+
+        scan_params["ExclusiveStartKey"] = last_evaluated_key
+
+    return bots
+
+
 def find_pinned_public_bots() -> list[BotMeta]:
     """Find all pinned bots."""
     table = get_bot_table_client()

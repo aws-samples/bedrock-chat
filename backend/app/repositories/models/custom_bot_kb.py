@@ -105,6 +105,11 @@ def calc_knowledge_base_hash(knowledge_base: BedrockKnowledgeBaseModel) -> str:
     Args:
         knowledge_base (BedrockKnowledgeBaseModel): Knowledge Base settings
 
+    Only settings that affect the Knowledge Base resources are included.
+    `search_params` is excluded because it is applied at query time
+    (see `app/vector_search.py`), so bots that differ only in search settings
+    share the same Knowledge Base.
+
     Returns:
         str: BASE32 encoded MD5 hashcode of JSON-formatted Knowledge Base settings.
     """
@@ -116,6 +121,7 @@ def calc_knowledge_base_hash(knowledge_base: BedrockKnowledgeBaseModel) -> str:
                         "knowledge_base_id",
                         "exist_knowledge_base_id",
                         "data_source_ids",
+                        "search_params",
                     }
                 ).encode(),
                 usedforsecurity=False,
