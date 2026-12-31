@@ -16,7 +16,10 @@ import useConversation from './useConversation';
 import { create } from 'zustand';
 import usePostMessageStreaming from './usePostMessageStreaming';
 import { ulid } from 'ulid';
-import { convertMessageMapToArray } from '../utils/MessageUtils';
+import {
+  convertMessageMapToArray,
+  replaceTextContent,
+} from '../utils/MessageUtils';
 import useModel from './useModel';
 import useFeedbackApi from './useFeedbackApi';
 import { useMachine } from '@xstate/react';
@@ -368,20 +371,6 @@ const useChat = () => {
     bot?: BotInputType;
   }) => {
     const { content, bot, base64EncodedImages, attachments } = params;
-    const isNewChat = conversationId ? false : true;
-    const newConversationId = ulid();
-
-    // エラーリトライ時に同期が間に合わないため、Stateを直接参照
-    const tmpMessages = convertMessageMapToArray(
-      useChatState.getState().chats[conversationId] ?? {},
-      currentMessageId
-    );
-
-    const parentMessageId = isNewChat
-      ? 'system'
-      : tmpMessages[tmpMessages.length - 1].id;
-
-    const modelToPost = isNewChat ? modelId : getPostedModel();
     const imageContents: MessageContent['content'] = (
       base64EncodedImages ?? []
     ).map((encodedImage) => {
@@ -408,7 +397,7 @@ const useChat = () => {
       }
     );
 
-    const messageContent: MessageContent = {
+    postContent({
       content: [
         ...attachContents,
         ...imageContents,
@@ -417,6 +406,33 @@ const useChat = () => {
           contentType: 'text',
         },
       ],
+      enableReasoning: params.enableReasoning,
+      bot,
+    });
+  };
+
+  const postContent = (params: {
+    content: Content[];
+    enableReasoning: boolean;
+    bot?: BotInputType;
+  }) => {
+    const { bot } = params;
+    const isNewChat = conversationId ? false : true;
+    const newConversationId = ulid();
+
+    // エラーリトライ時に同期が間に合わないため、Stateを直接参照
+    const tmpMessages = convertMessageMapToArray(
+      useChatState.getState().chats[conversationId] ?? {},
+      currentMessageId
+    );
+
+    const parentMessageId = isNewChat
+      ? 'system'
+      : tmpMessages[tmpMessages.length - 1].id;
+
+    const modelToPost = isNewChat ? modelId : getPostedModel();
+    const messageContent: MessageContent = {
+      content: params.content,
       model: modelToPost,
       role: 'user',
       feedback: null,
@@ -705,9 +721,12 @@ const useChat = () => {
         // エラー発生時の最新のメッセージはユーザ入力;
         removeMessage(conversationId, latestMessage.id);
 
-        const latestMessageBody = getTextContentBody(latestMessage.content);
-        postChat({
-          content: params.content ?? latestMessageBody,
+        // Send the same message again, including its images and attachments
+        postContent({
+          content:
+            params.content === undefined
+              ? latestMessage.content
+              : replaceTextContent(latestMessage.content, params.content),
           enableReasoning: params.enableReasoning,
           bot: params.bot
             ? {

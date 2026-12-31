@@ -1,4 +1,4 @@
-import { DisplayMessageContent, MessageMap, RelatedDocument, UsedChunk } from '../@types/conversation';
+import { Content, DisplayMessageContent, MessageMap, RelatedDocument, UsedChunk } from '../@types/conversation';
 
 export const convertMessageMapToArray = (
   messageMap: MessageMap,
@@ -111,6 +111,16 @@ export const convertMessageMapToArray = (
 
   return messageArray;
 };
+
+/**
+ * Returns the content with its text replaced. Everything else, such as images
+ * and attachments, is kept.
+ */
+export const replaceTextContent = (
+  content: Content[],
+  text: string
+): Content[] =>
+  content.map((c) => (c.contentType === 'text' ? { ...c, body: text } : c));
 
 export const convertUsedChunkToRelatedDocument = (usedChunk: UsedChunk): RelatedDocument => {
   switch(usedChunk.contentType) {
