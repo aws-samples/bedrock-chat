@@ -63,6 +63,7 @@ USER = User(
 )
 
 
+@patch.object(bot_usecase, "exists_bot_by_id", return_value=False)
 @patch.object(bot_usecase, "start_embedding_state_machine")
 @patch.object(bot_usecase, "delete_files_with_prefix_from_s3")
 @patch.object(bot_usecase, "_update_s3_documents_by_diff")

@@ -6,6 +6,7 @@ from decimal import Decimal as decimal
 from app.repositories.common import (
     TRANSACTION_BATCH_READ_SIZE,
     RecordNotFoundError,
+    ResourceConflictError,
     compose_item_type,
     compose_sk,
     get_bot_table_client,
@@ -98,7 +99,15 @@ def store_bot(custom_bot: BotModel):
     if custom_bot.bedrock_guardrails:
         item["GuardrailsParams"] = custom_bot.bedrock_guardrails.model_dump()
 
-    response = table.put_item(Item=item)
+    try:
+        # Do not overwrite an existing bot of the same owner.
+        response = table.put_item(
+            Item=item, ConditionExpression="attribute_not_exists(PK)"
+        )
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            raise ResourceConflictError(f"Bot with id {custom_bot.id} already exists")
+        raise e
     logger.info(f"Stored bot: {custom_bot.id} successfully")
     return response
 
@@ -762,6 +771,22 @@ def find_bot_by_id(bot_id: str) -> BotModel:
 
     logger.info(f"Found bot: {bot}")
     return bot
+
+
+def exists_bot_by_id(bot_id: str) -> bool:
+    """Check if any user has a bot with the ID.
+
+    Note that `BotIdIndex` is eventually consistent, so a bot created just before
+    may not be found.
+    """
+    table = get_bot_table_client()
+    response = table.query(
+        IndexName="BotIdIndex",
+        KeyConditionExpression=Key("BotId").eq(bot_id),
+        Select="COUNT",
+        Limit=1,
+    )
+    return response["Count"] > 0
 
 
 def find_queued_bots() -> list[BotModel]:

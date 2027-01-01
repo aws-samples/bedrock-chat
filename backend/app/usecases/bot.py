@@ -5,11 +5,12 @@ from typing import Literal, TypeGuard
 from app.agents.tools.agent_tool import AgentTool as LegacyAgentTool
 from app.config import DEFAULT_GENERATION_CONFIG
 from app.knowledge_base_access import validate_existing_knowledge_base_id
-from app.repositories.common import RecordNotFoundError
+from app.repositories.common import RecordNotFoundError, ResourceConflictError
 from app.repositories.custom_bot import (
     alias_exists,
     delete_alias_by_id,
     delete_bot_by_id,
+    exists_bot_by_id,
     find_alias_by_bot_id,
     find_bot_by_id,
     find_owned_bots_by_user_id,
@@ -111,6 +112,11 @@ def create_new_bot(user: User, bot_input: BotInput) -> BotOutput:
     """Create a new bot.
     Bot is created as private.
     """
+    # Bot IDs must be unique among all users.
+    # Check before any file is moved or the state machine is started.
+    if exists_bot_by_id(bot_input.id):
+        raise ResourceConflictError(f"Bot with id {bot_input.id} already exists")
+
     if (
         bot_input.bedrock_knowledge_base is not None
         and bot_input.bedrock_knowledge_base.exist_knowledge_base_id is not None

@@ -105,6 +105,7 @@ def _existing_bot(
     )
 
 
+@patch.object(bot_usecase, "exists_bot_by_id", return_value=False)
 @patch.object(
     knowledge_base_access,
     "get_allowed_existing_knowledge_base_ids",
