@@ -7,8 +7,14 @@ from unittest.mock import MagicMock, patch
 from app.routes.schemas.api_publication import ApiKeyInput
 from app.usecases import publication
 from app.user import User
+from app.routes.schemas.api_publication import (
+    BotPublishInput,
+    PublishedApiQuota,
+    PublishedApiThrottle,
+)
 from tests.test_repositories.utils.bot_factory import (
     create_test_partial_shared_bot,
+    create_test_public_bot,
     create_test_published_bot,
 )
 
@@ -131,6 +137,47 @@ class TestPublicationPermission(unittest.TestCase):
             for name, op in self._operations().items():
                 with self.subTest(user=user.id, operation=name):
                     op(user)
+
+
+class TestCreateBotPublicationBotId(unittest.TestCase):
+    """Only bots whose IDs are ULIDs can be published."""
+
+    def _publish(self, bot_id: str):
+        bot = create_test_public_bot(bot_id, is_starred=False, owner_user_id=OWNER_ID)
+        publish_input = BotPublishInput(
+            stage=None,
+            quota=PublishedApiQuota(limit=None, offset=None, period=None),
+            throttle=PublishedApiThrottle(rate_limit=None, burst_limit=None),
+            allowed_origins=["*"],
+        )
+        with patch.object(
+            publication, "find_bot_by_id", return_value=bot
+        ), patch.object(
+            publication, "start_codebuild_project", return_value="build1"
+        ) as start_codebuild_project, patch.object(
+            publication, "update_bot_publication"
+        ) as update_bot_publication:
+            try:
+                publication.create_bot_publication(OWNER, bot_id, publish_input)
+            finally:
+                self.start_codebuild_project = start_codebuild_project
+                self.update_bot_publication = update_bot_publication
+
+    def test_ulid_bot_id_is_published(self):
+        self._publish("01MB7F4AE6EM3KG3F713RRZGA3")
+        self.start_codebuild_project.assert_called_once()
+        self.assertEqual(
+            self.start_codebuild_project.call_args.kwargs["environment_variables"][
+                "PUBLISHED_API_ID"
+            ],
+            "01MB7F4AE6EM3KG3F713RRZGA3",
+        )
+
+    def test_non_ulid_bot_id_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self._publish("bot1")
+        self.start_codebuild_project.assert_not_called()
+        self.update_bot_publication.assert_not_called()
 
 
 if __name__ == "__main__":

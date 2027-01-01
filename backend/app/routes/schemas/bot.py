@@ -12,6 +12,7 @@ from typing import (
     get_args,
 )
 
+from app.bot_id import BOT_ID_PATTERN
 from app.routes.schemas.base import BaseSchema
 from app.routes.schemas.bot_guardrails import (
     BedrockGuardrailsInput,
@@ -206,7 +207,7 @@ class ConversationQuickStarter(BaseSchema):
 
 
 class BotInput(BaseSchema):
-    id: str
+    id: str = Field(..., pattern=BOT_ID_PATTERN)
     title: str
     instruction: str
     description: str | None

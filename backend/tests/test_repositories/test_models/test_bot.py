@@ -188,7 +188,7 @@ class TestBotModelFromInput(unittest.TestCase):
 
         # Create a basic bot input
         self.bot_input = BotInput(
-            id="test-bot",
+            id="01MB7F4AE6EM3KG3F713RRZGA3",
             title="Test Bot",
             instruction="Test instruction",
             description="Test description",

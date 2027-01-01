@@ -10,6 +10,7 @@ from app.routes.schemas.bot_guardrails import BedrockGuardrailsInput
 from app.usecases import bot as bot_usecase
 from app.user import User
 from tests.test_usecases.test_bot_knowledge_base import (
+    BOT_ID,
     _bot_input,
     _existing_bot,
     _kb_input,
@@ -92,7 +93,7 @@ class TestModifyOwnedBotGuardrails(unittest.TestCase):
     def _modify(self, guardrails_input: BedrockGuardrailsInput):
         return bot_usecase.modify_owned_bot(
             USER,
-            "bot-1",
+            BOT_ID,
             _modify_input(_kb_input()).model_copy(
                 update={"bedrock_guardrails": guardrails_input}
             ),

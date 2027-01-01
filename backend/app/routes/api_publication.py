@@ -14,6 +14,7 @@ from app.usecases.publication import (
     remove_bot_publication,
 )
 from app.user import User
+from app.routes.schemas.base import BotIdPath
 from fastapi import APIRouter, Depends, Request
 
 router = APIRouter(tags=["api_publication"])
@@ -22,7 +23,7 @@ router = APIRouter(tags=["api_publication"])
 @router.post("/bot/{bot_id}/publication")
 def post_bot_publication(
     request: Request,
-    bot_id: str,
+    bot_id: BotIdPath,
     bot_publish_input: BotPublishInput,
     pub_check=Depends(check_publish_allowed),
 ):
@@ -43,7 +44,7 @@ def post_bot_publication(
 @router.get("/bot/{bot_id}/publication", response_model=BotPublishOutput)
 def get_bot_publication(
     request: Request,
-    bot_id: str,
+    bot_id: BotIdPath,
     pub_check=Depends(check_publish_allowed),
 ):
     """Get bot publication
@@ -60,7 +61,7 @@ def get_bot_publication(
 @router.delete("/bot/{bot_id}/publication")
 def delete_bot_publication(
     request: Request,
-    bot_id: str,
+    bot_id: BotIdPath,
     pub_check=Depends(check_publish_allowed),
 ):
     """Delete bot publication
@@ -79,7 +80,7 @@ def delete_bot_publication(
 )
 def get_bot_publication_api_key(
     request: Request,
-    bot_id: str,
+    bot_id: BotIdPath,
     api_key_id: str,
     pub_check=Depends(check_publish_allowed),
 ):
@@ -93,7 +94,7 @@ def get_bot_publication_api_key(
 @router.post("/bot/{bot_id}/publication/api-key", response_model=ApiKeyOutput)
 def post_bot_publication_api_key(
     request: Request,
-    bot_id: str,
+    bot_id: BotIdPath,
     api_key_input: ApiKeyInput,
     pub_check=Depends(check_publish_allowed),
 ):
@@ -106,7 +107,7 @@ def post_bot_publication_api_key(
 @router.delete("/bot/{bot_id}/publication/api-key/{api_key_id}")
 def delete_bot_publication_api_key(
     request: Request,
-    bot_id: str,
+    bot_id: BotIdPath,
     api_key_id: str,
     pub_check=Depends(check_publish_allowed),
 ):

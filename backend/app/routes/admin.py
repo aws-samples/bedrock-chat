@@ -17,6 +17,7 @@ from app.routes.schemas.admin import (
 from app.routes.schemas.bot import Knowledge
 from app.usecases.bot import modify_pinning_status
 from app.user import User
+from app.routes.schemas.base import BotIdPath
 from fastapi import APIRouter, Depends, Request
 
 router = APIRouter(tags=["admin"])
@@ -109,7 +110,9 @@ async def get_users(
 
 
 @router.get("/admin/bot/public/{bot_id}", response_model=PublicBotOutput)
-def get_public_bot(request: Request, bot_id: str, admin_check=Depends(check_admin)):
+def get_public_bot(
+    request: Request, bot_id: BotIdPath, admin_check=Depends(check_admin)
+):
     """Get public (shared) bot by id."""
     bot = find_bot_by_id(bot_id)  # Note that permission check is done in `check_admin`.
     output = PublicBotOutput(
@@ -140,7 +143,7 @@ def get_public_bot(request: Request, bot_id: str, admin_check=Depends(check_admi
 @router.patch("/admin/bot/{bot_id}/pushed")
 def pin_bot(
     request: Request,
-    bot_id: str,
+    bot_id: BotIdPath,
     push_input: PushBotInput,
     admin_check=Depends(check_admin),
 ):

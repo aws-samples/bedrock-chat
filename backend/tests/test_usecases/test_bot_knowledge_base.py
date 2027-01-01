@@ -26,6 +26,7 @@ from app.usecases import bot as bot_usecase
 from tests.test_repositories.utils.bot_factory import create_test_private_bot
 from app.user import User
 
+BOT_ID = "01MB7F4AE6EM3KG3F713RRZGA3"
 ALLOWED_KB_ID = "ALLOWED001"
 SHARED_KB_ID = "SHARED0001"
 MANAGED_KB_ID = "MANAGED001"
@@ -49,7 +50,7 @@ def _kb_input(
 
 def _bot_input(kb_input: BedrockKnowledgeBaseInput) -> BotInput:
     return BotInput(
-        id="bot-1",
+        id=BOT_ID,
         title="Test Bot",
         instruction="",
         description="",
@@ -85,7 +86,7 @@ def _existing_bot(
     exist_knowledge_base_id: str | None = None,
 ) -> BotModel:
     return create_test_private_bot(
-        id="bot-1",
+        id=BOT_ID,
         is_starred=False,
         owner_user_id="user-1",
         sync_status="SUCCEEDED",
@@ -219,7 +220,7 @@ class TestModifyOwnedBot(unittest.TestCase):
         with self.assertRaises(ExistingKnowledgeBaseNotAllowedError):
             bot_usecase.modify_owned_bot(
                 self.user,
-                "bot-1",
+                BOT_ID,
                 _modify_input(_kb_input(exist_knowledge_base_id="UNLISTED01")),
             )
 
@@ -233,7 +234,7 @@ class TestModifyOwnedBot(unittest.TestCase):
         with self.assertRaises(ExistingKnowledgeBaseNotAllowedError):
             bot_usecase.modify_owned_bot(
                 self.user,
-                "bot-1",
+                BOT_ID,
                 _modify_input(_kb_input(exist_knowledge_base_id=SHARED_KB_ID)),
             )
 
@@ -249,7 +250,7 @@ class TestModifyOwnedBot(unittest.TestCase):
 
         bot_usecase.modify_owned_bot(
             self.user,
-            "bot-1",
+            BOT_ID,
             _modify_input(_kb_input(exist_knowledge_base_id="UNLISTED01")),
         )
 
@@ -262,7 +263,7 @@ class TestModifyOwnedBot(unittest.TestCase):
 
         bot_usecase.modify_owned_bot(
             self.user,
-            "bot-1",
+            BOT_ID,
             _modify_input(_kb_input(knowledge_base_id=SHARED_KB_ID)),
         )
 
