@@ -789,6 +789,27 @@ def exists_bot_by_id(bot_id: str) -> bool:
     return response["Count"] > 0
 
 
+def find_owner_user_ids_by_bot_id(bot_id: str) -> list[str]:
+    """Find the owners of all the bots with the ID.
+
+    Bot IDs are unique, but bots created before it was checked may share an ID.
+    Note that `BotIdIndex` is eventually consistent.
+    """
+    table = get_bot_table_client()
+    query_params = {
+        "IndexName": "BotIdIndex",
+        "KeyConditionExpression": Key("BotId").eq(bot_id),
+        "ProjectionExpression": "PK",
+    }
+    owner_user_ids: list[str] = []
+    while True:
+        response = table.query(**query_params)
+        owner_user_ids.extend(item["PK"] for item in response["Items"])
+        if "LastEvaluatedKey" not in response:
+            return owner_user_ids
+        query_params["ExclusiveStartKey"] = response["LastEvaluatedKey"]
+
+
 def find_queued_bots() -> list[BotModel]:
     """Find all 'QUEUED' bots."""
     bot_table = get_bot_table_client()

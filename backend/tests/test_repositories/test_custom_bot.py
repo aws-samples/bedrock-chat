@@ -6,6 +6,7 @@ sys.path.insert(0, ".")
 from app.repositories.common import RecordNotFoundError, ResourceConflictError
 from app.repositories.custom_bot import (
     exists_bot_by_id,
+    find_owner_user_ids_by_bot_id,
     alias_exists,
     delete_alias_by_id,
     delete_bot_by_id,
@@ -875,6 +876,20 @@ class TestBotIdUniqueness(unittest.TestCase):
     def test_exists_bot_by_id(self):
         self.assertTrue(exists_bot_by_id(self.BOT_ID))
         self.assertFalse(exists_bot_by_id("01MB7F4AE6EM3KG3F713RRZGA4"))
+
+    def test_find_owner_user_ids_by_bot_id(self):
+        self.assertEqual(find_owner_user_ids_by_bot_id(self.BOT_ID), ["user1"])
+        # A bot created before the uniqueness of bot IDs was checked.
+        store_bot(create_test_private_bot(self.BOT_ID, False, "user2"))
+        try:
+            self.assertCountEqual(
+                find_owner_user_ids_by_bot_id(self.BOT_ID), ["user1", "user2"]
+            )
+        finally:
+            delete_bot_by_id("user2", self.BOT_ID)
+        self.assertEqual(
+            find_owner_user_ids_by_bot_id("01MB7F4AE6EM3KG3F713RRZGA4"), []
+        )
 
     def test_store_bot_does_not_overwrite(self):
         bot = create_test_private_bot(self.BOT_ID, False, "user1")

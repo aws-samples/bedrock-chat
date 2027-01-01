@@ -1,4 +1,5 @@
 import os
+import re
 from typing import Any
 
 import boto3
@@ -8,13 +9,18 @@ from app.repositories.api_publication import (
     find_stack_by_bot_id,
     find_usage_plan_by_id,
 )
-from app.repositories.common import RecordNotFoundError, decompose_sk
+from app.repositories.common import RecordNotFoundError
+from app.repositories.custom_bot import find_owner_user_ids_by_bot_id
 from app.utils import delete_api_key_from_secret_manager
 
 DOCUMENT_BUCKET = os.environ.get("DOCUMENT_BUCKET", "documents")
 BEDROCK_REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 
 s3_client = boto3.client("s3", BEDROCK_REGION)
+
+BOT_SK_PREFIX = "BOT#"
+# Characters that can be used in the names of CloudFormation stacks
+STACK_NAME_SUFFIX_REGEX = re.compile(r"[0-9A-Za-z-]+")
 
 
 def delete_custom_bot_stack_by_bot_id(bot_id: str):
@@ -66,17 +72,37 @@ def handler(event: dict, context: Any) -> None:
 
     pk = record["dynamodb"]["Keys"]["PK"]["S"]
     sk = record["dynamodb"]["Keys"].get("SK", {}).get("S")
-    if not sk or "BOT#" not in sk:
+    if not sk or not sk.startswith(BOT_SK_PREFIX):
         # Ignore non-bot items
         print(f"Skipping event for SK: {sk}")
         return
 
     user_id = pk
-    bot_id = decompose_sk(sk)
+    # Not `decompose_sk`, so that the whole ID is used even if it contains `#`.
+    bot_id = sk[len(BOT_SK_PREFIX) :]
 
     delete_from_s3(user_id, bot_id)
-    delete_custom_bot_stack_by_bot_id(bot_id)
     delete_api_key_from_secret_manager(user_id, bot_id, "firecrawl")
+
+    if not STACK_NAME_SUFFIX_REGEX.fullmatch(bot_id):
+        # The bot cannot have any stack.
+        print(f"Bot {bot_id} cannot have any stack. Skipping deletion of stacks.")
+        return
+
+    # The stacks are named after the bot ID only. If other users have bots with
+    # the same ID, the stacks may be used by them.
+    other_owner_user_ids = [
+        owner_user_id
+        for owner_user_id in find_owner_user_ids_by_bot_id(bot_id)
+        if owner_user_id != user_id
+    ]
+    if other_owner_user_ids:
+        print(
+            f"Bot {bot_id} is also owned by other users. Skipping deletion of stacks."
+        )
+        return
+
+    delete_custom_bot_stack_by_bot_id(bot_id)
 
     # Check if api published stack exists
     try:
