@@ -249,6 +249,7 @@ class TestConversationRepository(unittest.TestCase):
         # Test give a feedback
         self.assertIsNone(found_conversation.message_map["a"].feedback)
         self.feedback_updated = True
+        self.mock_table.get_item.return_value = {"Item": {"IsLargeMessage": False}}
         response = update_feedback(
             user_id="user",
             conversation_id="1",
@@ -424,6 +425,82 @@ class TestConversationRepository(unittest.TestCase):
         delete_conversation_by_user_id(user_id="user")
         conversations = find_conversation_by_user_id(user_id="user")
         self.assertEqual(len(conversations), 0)
+
+    def test_update_feedback_of_large_conversation(self):
+        conversation = ConversationModel(
+            id="3",
+            create_time=1627984879.9,
+            title="Large Conversation",
+            total_price=200,
+            message_map={
+                message_id: MessageModel(
+                    role=role,  # type: ignore[arg-type]
+                    content=[TextContentModel(content_type="text", body="Hello")],
+                    model="amazon-nova-lite",
+                    children=children,
+                    parent=parent,
+                    create_time=1627984879.9,
+                    feedback=None,
+                    used_chunks=None,
+                    thinking_log=None,
+                )
+                for message_id, role, parent, children in [
+                    ("system", "system", None, ["a"]),
+                    ("a", "user", "system", ["b"]),
+                    ("b", "assistant", "a", []),
+                ]
+            },
+            last_message_id="b",
+            bot_id=None,
+            should_continue=False,
+        )
+
+        # Keep what is written, so that it can be read back
+        items: dict[str, dict] = {}
+        objects: dict[str, str] = {}
+
+        def put_item(Item):
+            items[Item["SK"]] = Item
+
+        def update_item(Key, ExpressionAttributeValues, **kwargs):
+            items[Key["SK"]]["MessageMap"] = ExpressionAttributeValues[":m"]
+
+        def put_object(Bucket, Key, Body):
+            objects[Key] = Body
+
+        self.mock_table.put_item.side_effect = put_item
+        self.mock_table.update_item.side_effect = update_item
+        self.mock_table.get_item.side_effect = lambda Key, **kwargs: {
+            "Item": items[Key["SK"]]
+        }
+        self.mock_table.query.side_effect = lambda **kwargs: {
+            "Items": list(items.values())
+        }
+        self.mock_s3_client.put_object.side_effect = put_object
+        self.mock_s3_client.get_object.side_effect = lambda Bucket, Key: {
+            "Body": MagicMock(read=lambda: objects[Key].encode())
+        }
+
+        store_conversation("user", conversation, threshold=1)
+        stored_item = dict(items["user#CONV#3"])
+
+        update_feedback(
+            user_id="user",
+            conversation_id="3",
+            message_id="b",
+            feedback=FeedbackModel(thumbs_up=False, category="Bad", comment="Wrong."),
+        )
+
+        found_conversation = find_conversation_by_id("user", "3")
+        feedback = found_conversation.message_map["b"].feedback
+        self.assertIsNotNone(feedback)
+        self.assertEqual(feedback.thumbs_up, False)  # type: ignore
+        self.assertEqual(feedback.category, "Bad")  # type: ignore
+        self.assertEqual(feedback.comment, "Wrong.")  # type: ignore
+        self.assertEqual(list(found_conversation.message_map), ["system", "a", "b"])
+
+        # The whole message map must not be written to the DynamoDB item
+        self.assertEqual(items["user#CONV#3"], stored_item)
 
 
 if __name__ == "__main__":
