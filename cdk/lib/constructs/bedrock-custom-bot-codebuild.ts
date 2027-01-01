@@ -50,7 +50,7 @@ export class BedrockCustomBotCodebuild extends Construct {
               "npm ci",
               // Replace cdk's entrypoint. This is a workaround to avoid the issue that cdk synthesize all stacks.
               "sed -i 's|bin/bedrock-chat.ts|bin/bedrock-custom-bot.ts|' cdk.json",
-              `npx cdk deploy --require-approval never BrChatKbStack$BOT_ID`,
+              `npx cdk deploy --require-approval never "BrChatKbStack$BOT_ID"`,
             ],
           },
         },

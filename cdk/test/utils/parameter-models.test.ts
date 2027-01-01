@@ -694,7 +694,7 @@ describe("resolveApiPublishParameters", () => {
         PUBLISHED_API_QUOTA_LIMIT: "1000",
         PUBLISHED_API_QUOTA_PERIOD: "DAY",
         PUBLISHED_API_DEPLOYMENT_STAGE: "prod",
-        PUBLISHED_API_ID: "api123",
+        PUBLISHED_API_ID: "01MB7F4AE6EM3KG3F713RRZGA3",
         PUBLISHED_API_ALLOWED_ORIGINS:
           '["https://example.com", "https://test.com"]',
       };
@@ -710,12 +710,29 @@ describe("resolveApiPublishParameters", () => {
         expect(result.publishedApiQuotaLimit).toBe(1000);
         expect(result.publishedApiQuotaPeriod).toBe("DAY");
         expect(result.publishedApiDeploymentStage).toBe("prod");
-        expect(result.publishedApiId).toBe("api123");
+        expect(result.publishedApiId).toBe("01MB7F4AE6EM3KG3F713RRZGA3");
         expect(result.publishedApiAllowedOrigins).toBe(
           '["https://example.com", "https://test.com"]'
         );
       } finally {
         // Restore original environment
+        process.env = originalEnv;
+      }
+    });
+
+    test.each([
+      ["01MB7F4AE6EM3KG3F713RRZGA3".toLowerCase()],
+      ["01MB7F4AE6EM3KG3F713RRZGA3".slice(0, -1)],
+      ["01MB7F4AE6EM3KG3F713RRZGA3 X"],
+      ["01MB7F4AE6EM3KG3F713RRZGA3/x"],
+    ])("should throw ZodError when PUBLISHED_API_ID is %p", (value) => {
+      const originalEnv = process.env;
+      process.env = { ...originalEnv, PUBLISHED_API_ID: value };
+      try {
+        expect(() => {
+          resolveApiPublishParameters();
+        }).toThrow(ZodError);
+      } finally {
         process.env = originalEnv;
       }
     });
@@ -775,8 +792,8 @@ describe("resolveBedrockCustomBotParameters", () => {
         ENV_NAME: "testEnv",
         ENV_PREFIX: "test-prefix",
         BEDROCK_REGION: "us-east-1",
-        OWNER_USER_ID: "env-pk",
-        BOT_ID: "env-sk",
+        OWNER_USER_ID: "0f8e2a4c-1b3d-4e5f-9a7b-6c5d4e3f2a1b",
+        BOT_ID: "01MB7F4AE6EM3KG3F713RRZGA3",
         BEDROCK_CLAUDE_CHAT_DOCUMENT_BUCKET_NAME: "env-bucket",
         KNOWLEDGE: '{"env": "knowledge"}',
         KNOWLEDGE_BASE: '{"env": "kb"}',
@@ -792,8 +809,8 @@ describe("resolveBedrockCustomBotParameters", () => {
         expect(result.bedrockRegion).toBe("us-east-1");
         expect(result.envName).toBe("testEnv");
         expect(result.envPrefix).toBe("test-prefix");
-        expect(result.ownerUserId).toBe("env-pk");
-        expect(result.botId).toBe("env-sk");
+        expect(result.ownerUserId).toBe("0f8e2a4c-1b3d-4e5f-9a7b-6c5d4e3f2a1b");
+        expect(result.botId).toBe("01MB7F4AE6EM3KG3F713RRZGA3");
         expect(result.documentBucketName).toBe("env-bucket");
         expect(result.knowledge).toBe('{"env": "knowledge"}');
         expect(result.knowledgeBase).toBe('{"env": "kb"}');
@@ -829,6 +846,47 @@ describe("resolveBedrockCustomBotParameters", () => {
         }).toThrow();
       } finally {
         // Restore original environment
+        process.env = originalEnv;
+      }
+    });
+
+    const validEnv = {
+      BEDROCK_REGION: "us-east-1",
+      OWNER_USER_ID: "0f8e2a4c-1b3d-4e5f-9a7b-6c5d4e3f2a1b",
+      BOT_ID: "01MB7F4AE6EM3KG3F713RRZGA3",
+      BEDROCK_CLAUDE_CHAT_DOCUMENT_BUCKET_NAME: "bucket",
+      KNOWLEDGE: "{}",
+      KNOWLEDGE_BASE: "{}",
+      GUARDRAILS: "{}",
+    };
+
+    test.each([
+      ["BOT_ID", "01MB7F4AE6EM3KG3F713RRZGA3".toLowerCase()],
+      ["BOT_ID", "01MB7F4AE6EM3KG3F713RRZGA3".slice(0, -1)],
+      ["BOT_ID", "01MB7F4AE6EM3KG3F713RRZGA3 X"],
+      ["BOT_ID", "01MB7F4AE6EM3KG3F713RRZGA3/x"],
+      ["OWNER_USER_ID", "user id"],
+      ["OWNER_USER_ID", "user/id"],
+    ])("should throw ZodError when %s is %p", (name, value) => {
+      const originalEnv = process.env;
+      process.env = { ...originalEnv, ...validEnv, [name]: value };
+      try {
+        expect(() => {
+          resolveBedrockCustomBotParameters();
+        }).toThrow(ZodError);
+      } finally {
+        process.env = originalEnv;
+      }
+    });
+
+    test("should accept valid IDs", () => {
+      const originalEnv = process.env;
+      process.env = { ...originalEnv, ...validEnv };
+      try {
+        const result = resolveBedrockCustomBotParameters();
+        expect(result.botId).toBe("01MB7F4AE6EM3KG3F713RRZGA3");
+        expect(result.ownerUserId).toBe("0f8e2a4c-1b3d-4e5f-9a7b-6c5d4e3f2a1b");
+      } finally {
         process.env = originalEnv;
       }
     });
