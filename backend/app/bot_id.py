@@ -7,7 +7,7 @@ before the bot is created. Only that format is accepted.
 import re
 
 # ULID: 26 characters of Crockford's Base32 (upper case).
-# Note: same as BOT_ID_PATTERN in docs/migration/bot_ids.py
+# Note: same as BOT_ID_PATTERN in docs/migration/check_bot_ids.py
 BOT_ID_PATTERN = r"^[0-9A-HJKMNP-TV-Z]{26}$"
 
 _BOT_ID_REGEX = re.compile(BOT_ID_PATTERN)
