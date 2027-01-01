@@ -65,6 +65,24 @@ class TestAttachmentConversion(unittest.TestCase):
         for blocks in self._both_paths(_attachment("Report.PDF", b"%PDF-1.4")):
             self.assertEqual(blocks[0]["document"]["format"], "pdf")
 
+    def test_file_name_without_valid_characters_gets_a_valid_name(self):
+        for file_name in ["報告書.pdf", "報告 書.pdf", "отчёт.pdf", "___.pdf"]:
+            with self.subTest(file_name=file_name):
+                for blocks in self._both_paths(_attachment(file_name, b"%PDF-1.4")):
+                    self.assertRegex(
+                        blocks[0]["document"]["name"],
+                        r"\A[a-zA-Z0-9\-]{1,200}\Z",
+                    )
+
+    def test_files_without_valid_characters_get_different_names(self):
+        first = self._both_paths(_attachment("報告書.pdf", b"%PDF-1.4 first"))
+        second = self._both_paths(_attachment("提案書.pdf", b"%PDF-1.4 second"))
+        for first_blocks, second_blocks in zip(first, second):
+            self.assertNotEqual(
+                first_blocks[0]["document"]["name"],
+                second_blocks[0]["document"]["name"],
+            )
+
     def test_binary_file_without_format_is_skipped(self):
         for blocks in self._both_paths(_attachment("data.bin", b"\xff\xfe\x00\x81")):
             self.assertEqual(blocks, [])

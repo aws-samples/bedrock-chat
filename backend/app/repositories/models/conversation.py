@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, TypeGuard
 from urllib.parse import urlparse, unquote
@@ -195,6 +196,10 @@ class AttachmentContentModel(BaseModel):
 
         # e.g. "document.txt" -> "document"
         name = _convert_to_valid_file_name(path.stem)
+        if not name:
+            # e.g. "報告書.pdf" has no valid characters, but Converse requires a name
+            # and rejects a request with duplicate document names.
+            name = f"document-{sha256(self.body).hexdigest()[:16]}"
 
         return (
             format if _is_converse_supported_document_format(format) else None,
