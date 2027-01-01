@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { convertMessageMapToArray } from '../MessageUtils';
-import { DisplayMessageContent, MessageMap } from '../../@types/conversation';
+import { convertMessageMapToArray, replaceTextContent } from '../MessageUtils';
+import { Content, DisplayMessageContent, MessageMap } from '../../@types/conversation';
 
 describe('convertMessageMapToArray', () => {
   it('1件のみ', () => {
@@ -1776,5 +1776,32 @@ describe('convertMessageMapToArray', () => {
 
     const actual = convertMessageMapToArray(data, '99');
     expect(actual).toEqual(expected);
+  });
+});
+
+describe('replaceTextContent', () => {
+  it('replaces the text and keeps the images and attachments', () => {
+    const attachment: Content = {
+      contentType: 'attachment',
+      fileName: 'notes.txt',
+      body: 'bm90ZXM=',
+    };
+    const image: Content = {
+      contentType: 'image',
+      mediaType: 'image/png',
+      body: 'aW1hZ2U=',
+    };
+    const content: Content[] = [
+      attachment,
+      image,
+      { contentType: 'text', body: 'before' },
+    ];
+
+    expect(replaceTextContent(content, 'after')).toEqual([
+      attachment,
+      image,
+      { contentType: 'text', body: 'after' },
+    ]);
+    expect(content[2]).toEqual({ contentType: 'text', body: 'before' });
   });
 });
