@@ -3,8 +3,10 @@ import unittest
 
 sys.path.insert(0, ".")
 
-from app.repositories.common import RecordNotFoundError
+from app.repositories.common import RecordNotFoundError, ResourceConflictError
 from app.repositories.custom_bot import (
+    exists_bot_by_id,
+    find_owner_user_ids_by_bot_id,
     alias_exists,
     delete_alias_by_id,
     delete_bot_by_id,
@@ -65,6 +67,16 @@ from tests.test_repositories.utils.bot_factory import (
 
 
 class TestCustomBotRepository(unittest.TestCase):
+    def tearDown(self) -> None:
+        # The tests delete their bots at the end. If a test fails before that,
+        # delete the bot here: `store_bot` does not overwrite an existing bot,
+        # so the bot left would make the following tests fail.
+        for bot_id in ["1", "kb-keep", "gr-keep", "kb-add", "kb-clear"]:
+            try:
+                delete_bot_by_id("user1", bot_id)
+            except RecordNotFoundError:
+                pass
+
     def test_store_and_find_bot(self):
         bot = _create_test_bot_model(
             id="1",
@@ -850,6 +862,41 @@ class TestRemoveFromRecentlyUsed(unittest.TestCase):
         recently_used_after = find_recently_used_bots_by_user_id("user1")
         bot_ids_after = [bot.id for bot in recently_used_after]
         self.assertNotIn("shared_bot", bot_ids_after)
+
+
+class TestBotIdUniqueness(unittest.TestCase):
+    BOT_ID = "01MB7F4AE6EM3KG3F713RRZGA3"
+
+    def setUp(self) -> None:
+        store_bot(create_test_private_bot(self.BOT_ID, False, "user1"))
+
+    def tearDown(self) -> None:
+        delete_bot_by_id("user1", self.BOT_ID)
+
+    def test_exists_bot_by_id(self):
+        self.assertTrue(exists_bot_by_id(self.BOT_ID))
+        self.assertFalse(exists_bot_by_id("01MB7F4AE6EM3KG3F713RRZGA4"))
+
+    def test_find_owner_user_ids_by_bot_id(self):
+        self.assertEqual(find_owner_user_ids_by_bot_id(self.BOT_ID), ["user1"])
+        # A bot created before the uniqueness of bot IDs was checked.
+        store_bot(create_test_private_bot(self.BOT_ID, False, "user2"))
+        try:
+            self.assertCountEqual(
+                find_owner_user_ids_by_bot_id(self.BOT_ID), ["user1", "user2"]
+            )
+        finally:
+            delete_bot_by_id("user2", self.BOT_ID)
+        self.assertEqual(
+            find_owner_user_ids_by_bot_id("01MB7F4AE6EM3KG3F713RRZGA4"), []
+        )
+
+    def test_store_bot_does_not_overwrite(self):
+        bot = create_test_private_bot(self.BOT_ID, False, "user1")
+        bot.title = "Overwritten"
+        with self.assertRaises(ResourceConflictError):
+            store_bot(bot)
+        self.assertNotEqual(find_bot_by_id(self.BOT_ID).title, "Overwritten")
 
 
 if __name__ == "__main__":

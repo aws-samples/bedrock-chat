@@ -30,6 +30,7 @@ from app.usecases.bot import (
     remove_uploaded_file,
 )
 from app.user import User
+from app.routes.schemas.base import BotIdPath
 from fastapi import APIRouter, Depends, Request
 
 logger = logging.getLogger(__name__)
@@ -51,7 +52,7 @@ def post_bot(
 
 
 @router.patch("/bot/{bot_id}")
-def patch_bot(request: Request, bot_id: str, modify_input: BotModifyInput):
+def patch_bot(request: Request, bot_id: BotIdPath, modify_input: BotModifyInput):
     """Modify owned bot title, instruction and description."""
     current_user: User = request.state.current_user
 
@@ -60,7 +61,7 @@ def patch_bot(request: Request, bot_id: str, modify_input: BotModifyInput):
 
 @router.patch("/bot/{bot_id}/starred")
 def patch_bot_star_status(
-    request: Request, bot_id: str, starred_input: BotStarredInput
+    request: Request, bot_id: BotIdPath, starred_input: BotStarredInput
 ):
     """Modify owned bot star status."""
     current_user: User = request.state.current_user
@@ -69,7 +70,7 @@ def patch_bot_star_status(
 
 @router.patch("/bot/{bot_id}/visibility")
 def patch_bot_shared_status(
-    request: Request, bot_id: str, visibility_input: BotSwitchVisibilityInput
+    request: Request, bot_id: BotIdPath, visibility_input: BotSwitchVisibilityInput
 ):
     """Switch bot visibility"""
     current_user: User = request.state.current_user
@@ -107,7 +108,7 @@ def get_all_pinned_bots(request: Request):
 
 
 @router.get("/bot/private/{bot_id}", response_model=BotOutput)
-def get_private_bot(request: Request, bot_id: str):
+def get_private_bot(request: Request, bot_id: BotIdPath):
     """Get private bot by id."""
     current_user: User = request.state.current_user
 
@@ -119,7 +120,7 @@ def get_private_bot(request: Request, bot_id: str):
 
 
 @router.get("/bot/summary/{bot_id}", response_model=BotSummaryOutput)
-def get_bot_summary(request: Request, bot_id: str):
+def get_bot_summary(request: Request, bot_id: BotIdPath):
     """Get bot summary by id."""
     current_user: User = request.state.current_user
 
@@ -127,7 +128,7 @@ def get_bot_summary(request: Request, bot_id: str):
 
 
 @router.delete("/bot/{bot_id}")
-def delete_bot(request: Request, bot_id: str):
+def delete_bot(request: Request, bot_id: BotIdPath):
     """Delete bot by id. This can be used for both owned and shared bots.
     If the bot is shared, just remove the alias.
     """
@@ -137,7 +138,7 @@ def delete_bot(request: Request, bot_id: str):
 
 @router.get("/bot/{bot_id}/presigned-url", response_model=BotPresignedUrlOutput)
 def get_bot_presigned_url(
-    request: Request, bot_id: str, filename: str, contentType: str
+    request: Request, bot_id: BotIdPath, filename: str, contentType: str
 ):
     """Get presigned url for bot"""
     current_user: User = request.state.current_user
@@ -146,14 +147,14 @@ def get_bot_presigned_url(
 
 
 @router.delete("/bot/{bot_id}/uploaded-file")
-def delete_bot_uploaded_file(request: Request, bot_id: str, filename: str):
+def delete_bot_uploaded_file(request: Request, bot_id: BotIdPath, filename: str):
     """Delete uploaded file for bot"""
     current_user: User = request.state.current_user
     remove_uploaded_file(current_user, bot_id, filename)
 
 
 @router.delete("/bot/{bot_id}/recently-used")
-def remove_bot_from_recent_history(request: Request, bot_id: str):
+def remove_bot_from_recent_history(request: Request, bot_id: BotIdPath):
     """Remove bot from recently used bots history by removing LastUsedTime attribute."""
     current_user: User = request.state.current_user
     remove_bot_from_recently_used(current_user, bot_id)
@@ -163,5 +164,6 @@ def remove_bot_from_recent_history(request: Request, bot_id: str):
 @router.get("/bot/{bot_id}/agent/available-tools", response_model=list[Tool])
 def get_bot_available_tools(request: Request, bot_id: str):
     """Get available tools for bot"""
+    # `bot_id` is not used. The frontend calls this with `new` before the bot is created.
     tools = fetch_available_agent_tools()
     return tools

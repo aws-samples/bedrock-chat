@@ -10,6 +10,7 @@ from app.routes.schemas.bot_guardrails import BedrockGuardrailsInput
 from app.usecases import bot as bot_usecase
 from app.user import User
 from tests.test_usecases.test_bot_knowledge_base import (
+    BOT_ID,
     _bot_input,
     _existing_bot,
     _kb_input,
@@ -62,6 +63,7 @@ USER = User(
 )
 
 
+@patch.object(bot_usecase, "exists_bot_by_id", return_value=False)
 @patch.object(bot_usecase, "start_embedding_state_machine")
 @patch.object(bot_usecase, "delete_files_with_prefix_from_s3")
 @patch.object(bot_usecase, "_update_s3_documents_by_diff")
@@ -92,7 +94,7 @@ class TestModifyOwnedBotGuardrails(unittest.TestCase):
     def _modify(self, guardrails_input: BedrockGuardrailsInput):
         return bot_usecase.modify_owned_bot(
             USER,
-            "bot-1",
+            BOT_ID,
             _modify_input(_kb_input()).model_copy(
                 update={"bedrock_guardrails": guardrails_input}
             ),

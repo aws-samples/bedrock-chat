@@ -52,7 +52,7 @@ export class ApiPublishCodebuild extends Construct {
               "npm ci",
               // Replace cdk's entrypoint. This is a workaround to avoid the issue that cdk synthesize all stacks.
               "sed -i 's|bin/bedrock-chat.ts|bin/api-publish.ts|' cdk.json",
-              "npx cdk deploy --require-approval never ApiPublishmentStack$PUBLISHED_API_ID",
+              'npx cdk deploy --require-approval never "ApiPublishmentStack$PUBLISHED_API_ID"',
             ],
           },
         },

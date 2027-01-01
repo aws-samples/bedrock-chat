@@ -1,6 +1,7 @@
 import logging
 import os
 
+from app.bot_id import validate_bot_id
 from app.repositories.api_publication import (
     create_api_key,
     delete_api_key,
@@ -72,6 +73,7 @@ def create_bot_publication(user: User, bot_id: str, bot_publish_input: BotPublis
 
     # Same value as `bot_id` is used for `public_bot_id`
     published_api_id = bot_id
+    validate_bot_id(published_api_id)
 
     environment_variables = {}
     environment_variables["PUBLISHED_API_ID"] = published_api_id

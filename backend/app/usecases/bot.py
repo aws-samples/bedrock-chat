@@ -5,11 +5,12 @@ from typing import Literal, TypeGuard
 from app.agents.tools.agent_tool import AgentTool as LegacyAgentTool
 from app.config import DEFAULT_GENERATION_CONFIG
 from app.knowledge_base_access import validate_existing_knowledge_base_id
-from app.repositories.common import RecordNotFoundError
+from app.repositories.common import RecordNotFoundError, ResourceConflictError
 from app.repositories.custom_bot import (
     alias_exists,
     delete_alias_by_id,
     delete_bot_by_id,
+    exists_bot_by_id,
     find_alias_by_bot_id,
     find_bot_by_id,
     find_owned_bots_by_user_id,
@@ -89,18 +90,26 @@ DOCUMENT_BUCKET = os.environ.get("DOCUMENT_BUCKET", "bedrock-documents")
 
 
 def _update_s3_documents_by_diff(
-    user_id: str,
+    uploader_user_id: str,
+    owner_user_id: str,
     bot_id: str,
     added_filenames: list[str],
     deleted_filenames: list[str],
 ):
+    """Move the added files from the upload temp directory of the uploader, and
+    delete the deleted files.
+
+    The documents are in the directory of the bot owner, which the embedding
+    state machine reads. The uploader differs from the owner when an admin edits
+    the bot.
+    """
     for filename in added_filenames:
-        tmp_path = compose_upload_temp_s3_path(user_id, bot_id, filename)
-        document_path = compose_upload_document_s3_path(user_id, bot_id, filename)
+        tmp_path = compose_upload_temp_s3_path(uploader_user_id, bot_id, filename)
+        document_path = compose_upload_document_s3_path(owner_user_id, bot_id, filename)
         move_file_in_s3(DOCUMENT_BUCKET, tmp_path, document_path)
 
     for filename in deleted_filenames:
-        document_path = compose_upload_document_s3_path(user_id, bot_id, filename)
+        document_path = compose_upload_document_s3_path(owner_user_id, bot_id, filename)
 
         # Ignore errors when deleting a non-existent file from the S3 bucket used in knowledge bases.
         # This allows users to update bot if the uploaded file is missing after the bot is created.
@@ -111,6 +120,11 @@ def create_new_bot(user: User, bot_input: BotInput) -> BotOutput:
     """Create a new bot.
     Bot is created as private.
     """
+    # Bot IDs must be unique among all users.
+    # Check before any file is moved or the state machine is started.
+    if exists_bot_by_id(bot_input.id):
+        raise ResourceConflictError(f"Bot with id {bot_input.id} already exists")
+
     if (
         bot_input.bedrock_knowledge_base is not None
         and bot_input.bedrock_knowledge_base.exist_knowledge_base_id is not None
@@ -131,7 +145,7 @@ def create_new_bot(user: User, bot_input: BotInput) -> BotOutput:
 
         # Commit changes to S3
         _update_s3_documents_by_diff(
-            user.id, bot_input.id, bot_input.knowledge.filenames, []
+            user.id, user.id, bot_input.id, bot_input.knowledge.filenames, []
         )
         # Delete files from upload temp directory
         delete_files_with_prefix_from_s3(
@@ -212,13 +226,14 @@ def modify_owned_bot(
         # Commit changes to S3
         _update_s3_documents_by_diff(
             user.id,
+            bot.owner_user_id,
             bot_id,
             added_filenames,
             deleted_filenames,
         )
-        # Delete files from upload temp directory
+        # Delete files from upload temp directory of the user who uploaded them
         delete_files_with_prefix_from_s3(
-            DOCUMENT_BUCKET, compose_upload_temp_s3_prefix(bot.owner_user_id, bot_id)
+            DOCUMENT_BUCKET, compose_upload_temp_s3_prefix(user.id, bot_id)
         )
 
         filenames = added_filenames + unchanged_filenames
@@ -338,7 +353,7 @@ def modify_owned_bot(
     if sync_status == "QUEUED":
         # If necessary, start the Embedding state machine.
         start_embedding_state_machine(
-            user_id=user.id,
+            user_id=bot.owner_user_id,
             bot_id=bot.id,
             added_filenames=added_filenames,
             unchanged_filenames=unchanged_filenames,

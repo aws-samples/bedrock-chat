@@ -21,6 +21,11 @@ export const BotStoreLanguageSchema = z.enum([
 // ID of a Bedrock Knowledge Base, e.g. "ABCDEFGHIJ"
 const KnowledgeBaseIdSchema = z.string().regex(/^[0-9a-zA-Z]{10}$/);
 
+// Bot IDs are ULIDs. Note: same as BOT_ID_PATTERN in backend/app/bot_id.py
+const BOT_ID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+// User IDs are the `sub` of Cognito users.
+const USER_ID_PATTERN = /^[0-9A-Za-z-]+$/;
+
 /**
  * Base parameters schema that is common across all entry points
  */
@@ -157,7 +162,7 @@ const ApiPublishParametersSchema = BaseParametersSchema.extend({
     .transform((val) => (val ? Number(val) : undefined)),
   publishedApiQuotaPeriod: z.enum(["DAY", "WEEK", "MONTH"]).optional(),
   publishedApiDeploymentStage: z.string().default("api"),
-  publishedApiId: z.string().optional(),
+  publishedApiId: z.string().regex(BOT_ID_PATTERN).optional(),
   publishedApiAllowedOrigins: z.string().default('["*"]'),
 });
 
@@ -166,8 +171,8 @@ const ApiPublishParametersSchema = BaseParametersSchema.extend({
  */
 const BedrockCustomBotParametersSchema = BaseParametersSchema.extend({
   // Bot configuration
-  ownerUserId: z.string(),
-  botId: z.string(),
+  ownerUserId: z.string().regex(USER_ID_PATTERN),
+  botId: z.string().regex(BOT_ID_PATTERN),
   documentBucketName: z.string(),
   knowledge: z.string(),
   knowledgeBase: z.string(),
