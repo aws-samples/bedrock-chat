@@ -167,48 +167,41 @@ async def find_bots_sorted_by_price(
         from_str = today.strftime("%Y/%m/%d/00")
         to_str = today.strftime("%Y/%m/%d/23")
 
-    # To avoid duplication of conversation, apply most the latest conversation by using subquery
+    # `TotalPrice` is a running total per conversation, so the cost of the period is the
+    # last total in the period minus the total just before the first export in it.
+    # `oldimage` is empty when the conversation is new, and belongs to another conversation
+    # (different `CreateTime`) when a deleted conversation id was used again.
     query = f"""
-WITH LatestRecords AS (
+WITH ConversationPrice AS (
     SELECT
         newimage.BotId.S AS BotId,
-        newimage.SK.S AS SK,
-        MAX(datehour) AS LatestDateHour
+        MAX_BY(COALESCE(newimage.TotalPrice.N, 0), datehour)
+        - MIN_BY(
+            COALESCE(
+                CASE
+                    WHEN oldimage.CreateTime.N = newimage.CreateTime.N
+                    THEN oldimage.TotalPrice.N
+                END,
+                0
+            ),
+            datehour
+        ) AS TotalPrice
     FROM
         {USAGE_ANALYSIS_DATABASE}.{USAGE_ANALYSIS_TABLE}
     WHERE
         datehour BETWEEN '{from_str}' AND '{to_str}'
         AND Keys.SK.S LIKE CONCAT(Keys.PK.S, '#CONV#%')
+        AND newimage.BotId.S IS NOT NULL
     GROUP BY
         newimage.BotId.S,
-        newimage.SK.S
-),
-PreAggregatedData AS (
-    SELECT
-        d.newimage.BotId.S AS BotId,
-        d.newimage.SK.S AS SK,
-        d.datehour,
-        d.newimage.TotalPrice.N AS TotalPrice
-    FROM
-        {USAGE_ANALYSIS_DATABASE}.{USAGE_ANALYSIS_TABLE} d
-    WHERE
-        datehour BETWEEN '{from_str}' AND '{to_str}'
-        AND d.Keys.SK.S LIKE CONCAT(d.Keys.PK.S, '#CONV#%')
-),
-AggregatedData AS (
-    SELECT
-        p.BotId,
-        p.TotalPrice
-    FROM
-        PreAggregatedData p
-    JOIN
-        LatestRecords lr ON p.BotId = lr.BotId AND p.SK = lr.SK AND p.datehour = lr.LatestDateHour
+        newimage.SK.S,
+        newimage.CreateTime.N
 )
 SELECT
     BotId,
     SUM(TotalPrice) AS TotalPrice
 FROM
-    AggregatedData
+    ConversationPrice
 GROUP BY
     BotId
 ORDER BY
@@ -279,48 +272,41 @@ async def find_users_sorted_by_price(
         from_str = today.strftime("%Y/%m/%d/00")
         to_str = today.strftime("%Y/%m/%d/23")
 
-    # To avoid duplication of conversation, apply most the latest conversation by using subquery
+    # `TotalPrice` is a running total per conversation, so the cost of the period is the
+    # last total in the period minus the total just before the first export in it.
+    # `oldimage` is empty when the conversation is new, and belongs to another conversation
+    # (different `CreateTime`) when a deleted conversation id was used again.
     query = f"""
-WITH LatestRecords AS (
+WITH ConversationPrice AS (
     SELECT
         newimage.PK.S AS UserId,
-        newimage.SK.S AS SK,
-        MAX(datehour) AS LatestDateHour
+        MAX_BY(COALESCE(newimage.TotalPrice.N, 0), datehour)
+        - MIN_BY(
+            COALESCE(
+                CASE
+                    WHEN oldimage.CreateTime.N = newimage.CreateTime.N
+                    THEN oldimage.TotalPrice.N
+                END,
+                0
+            ),
+            datehour
+        ) AS TotalPrice
     FROM
         {USAGE_ANALYSIS_DATABASE}.{USAGE_ANALYSIS_TABLE}
     WHERE
         datehour BETWEEN '{from_str}' AND '{to_str}'
         AND Keys.SK.S LIKE CONCAT(Keys.PK.S, '#CONV#%')
+        AND newimage.PK.S IS NOT NULL
     GROUP BY
         newimage.PK.S,
-        newimage.SK.S
-),
-PreAggregatedData AS (
-    SELECT
-        d.newimage.PK.S AS UserId,
-        d.newimage.SK.S AS SK,
-        d.datehour,
-        d.newimage.TotalPrice.N AS TotalPrice
-    FROM
-        {USAGE_ANALYSIS_DATABASE}.{USAGE_ANALYSIS_TABLE} d
-    WHERE
-        datehour BETWEEN '{from_str}' AND '{to_str}'
-        AND d.Keys.SK.S LIKE CONCAT(d.Keys.PK.S, '#CONV#%')
-),
-AggregatedData AS (
-    SELECT
-        p.UserId,
-        p.TotalPrice
-    FROM
-        PreAggregatedData p
-    JOIN
-        LatestRecords lr ON p.UserId = lr.UserId AND p.SK = lr.SK AND p.datehour = lr.LatestDateHour
+        newimage.SK.S,
+        newimage.CreateTime.N
 )
 SELECT
     UserId,
     SUM(TotalPrice) AS TotalPrice
 FROM
-    AggregatedData
+    ConversationPrice
 GROUP BY
     UserId
 ORDER BY
