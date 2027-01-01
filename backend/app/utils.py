@@ -127,13 +127,11 @@ def delete_file_from_s3(bucket: str, key: str, ignore_not_exist: bool = False):
 def delete_files_with_prefix_from_s3(bucket: str, prefix: str):
     """Delete all objects with the given prefix from the given bucket."""
     client = boto3.client("s3", region_name=BEDROCK_REGION)
-    response = client.list_objects_v2(Bucket=bucket, Prefix=prefix)
+    paginator = client.get_paginator("list_objects_v2")
 
-    if "Contents" not in response:
-        return
-
-    for obj in response["Contents"]:
-        client.delete_object(Bucket=bucket, Key=obj["Key"])
+    for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+        for obj in page.get("Contents", []):
+            client.delete_object(Bucket=bucket, Key=obj["Key"])
 
 
 def check_if_file_exists_in_s3(bucket: str, key: str):
